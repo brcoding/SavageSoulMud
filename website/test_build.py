@@ -59,6 +59,7 @@ class BuildAssetsTest(unittest.TestCase):
         self.assertIn("white-space: pre-wrap", handbook)
         self.assertIn("overflow-wrap: anywhere", handbook)
         self.assertIn("max-width: 720px", handbook)
+        self.assertNotIn('color="cyan"', handbook)
 
 
 if __name__ == "__main__":

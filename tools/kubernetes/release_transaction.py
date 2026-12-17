@@ -96,17 +96,34 @@ class Transaction:
         current = {n for n in manifest['files'] if n.startswith('public/')}
         previous = {n for n in (baseline or {}).get('files', {}) if n.startswith('public/')}
         deleted = previous - current
-        for name in sorted(current | deleted):
+        for name in sorted(deleted, key=lambda n: (n.count('/'), n), reverse=True):
             relative = name.removeprefix('public/')
             target = files.safe_target(self.public, relative)
             old = backup / 'public' / relative
-            if target.exists():
+            if target.is_file():
                 files.atomic_copy(target, old, target.stat().st_mode & 0o777)
             journal.append(relative)
             files.write_journal(backup / 'public-journal.json', journal)
-            if name in deleted:
-                target.unlink(missing_ok=True)
-                continue
+            if not target.is_dir():
+                try:
+                    target.unlink(missing_ok=True)
+                except NotADirectoryError:
+                    pass
+            parent = target.parent
+            while parent != self.public:
+                try:
+                    parent.rmdir()
+                except OSError:
+                    break
+                parent = parent.parent
+        for name in sorted(current):
+            relative = name.removeprefix('public/')
+            target = files.safe_target(self.public, relative)
+            old = backup / 'public' / relative
+            if target.is_file():
+                files.atomic_copy(target, old, target.stat().st_mode & 0o777)
+            journal.append(relative)
+            files.write_journal(backup / 'public-journal.json', journal)
             missing = []
             parent = target.parent
             while parent != self.public and not parent.exists():
@@ -131,7 +148,8 @@ class Transaction:
         for name in reversed(json.loads(path.read_text())):
             target = files.safe_target(self.public, name)
             old = backup / 'public' / name
-            if old.exists():
+            # A deeper backed-up file can leave this path as a directory.
+            if old.is_file():
                 if target.is_dir() and name in created:
                     descendants = [
                         child for child in target.rglob('*')
@@ -145,9 +163,21 @@ class Transaction:
                         target.rmdir()
                     except OSError:
                         pass
+                missing = []
+                parent = target.parent
+                while parent != self.public and not parent.exists():
+                    missing.append(parent)
+                    parent = parent.parent
+                for directory in reversed(missing):
+                    directory.mkdir(mode=0o750)
+                    directory.chmod(0o750)
                 files.atomic_copy(old, target, old.stat().st_mode & 0o777)
             else:
-                target.unlink(missing_ok=True)
+                if not target.is_dir():
+                    try:
+                        target.unlink(missing_ok=True)
+                    except NotADirectoryError:
+                        pass
                 parent = target.parent
                 while parent != self.public and parent.relative_to(self.public).as_posix() in created:
                     try:
