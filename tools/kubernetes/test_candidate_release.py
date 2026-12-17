@@ -99,6 +99,25 @@ class CandidateReleaseTests(unittest.TestCase):
         self.assertEqual((self.root / 'bin/savsoul').read_text(), 'old binary')
         self.assertFalse((self.state / 'active.json').exists())
 
+    def test_omitted_public_file_is_removed_then_restored(self):
+        self.write(self.public, 'retired.html', 'old page')
+        self.write(self.public, 'mudlet/savsoul.xml', 'client package')
+        self.old['files']['public/retired.html'] = files.digest(self.public / 'retired.html')
+        files.write_journal(self.state / 'current.json', self.old)
+        real = self.tx.restore_public
+
+        def wrapped(backup):
+            self.assertFalse((self.public / 'retired.html').exists())
+            self.assertEqual((self.public / 'mudlet/savsoul.xml').read_text(), 'client package')
+            real(backup)
+
+        self.tx.restore_public = wrapped
+        self.wait_services.side_effect = [RuntimeError('bad editor'), None]
+        with self.assertRaisesRegex(RuntimeError, 'bad editor'):
+            self.tx.execute(self.stage, self.new)
+        self.assertEqual((self.public / 'retired.html').read_text(), 'old page')
+        self.assertEqual((self.public / 'mudlet/savsoul.xml').read_text(), 'client package')
+
     def test_removed_bridge_module_requires_restart(self):
         self.write(self.root, 'tools/web-terminal/obsolete.py', 'old module')
         self.old['files']['tools/web-terminal/obsolete.py'] = files.digest(

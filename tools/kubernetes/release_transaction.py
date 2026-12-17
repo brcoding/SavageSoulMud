@@ -90,9 +90,12 @@ class Transaction:
         if result.stdout.strip() != expected:
             raise ValueError('Executable build identity does not match the manifest')
 
-    def publish(self, stage, backup, manifest):
+    def publish(self, stage, backup, manifest, baseline=None):
         journal = []
-        for name in sorted(n for n in manifest['files'] if n.startswith('public/')):
+        current = {n for n in manifest['files'] if n.startswith('public/')}
+        previous = {n for n in (baseline or {}).get('files', {}) if n.startswith('public/')}
+        deleted = previous - current
+        for name in sorted(current | deleted):
             relative = name.removeprefix('public/')
             target = files.safe_target(self.public, relative)
             old = backup / 'public' / relative
@@ -100,6 +103,9 @@ class Transaction:
                 files.atomic_copy(target, old, target.stat().st_mode & 0o777)
             journal.append(relative)
             files.write_journal(backup / 'public-journal.json', journal)
+            if name in deleted:
+                target.unlink(missing_ok=True)
+                continue
             target.parent.mkdir(parents=True, exist_ok=True, mode=0o750)
             for parent in [target.parent, *target.parent.parents]:
                 if parent == self.public:
@@ -183,7 +189,7 @@ class Transaction:
         try:
             stop_editor(self.root)
             files.apply(stage, backup, filtered, previous, self.root)
-            self.publish(stage, backup, manifest)
+            self.publish(stage, backup, manifest, baseline)
             if files.PUBLIC_MAP.exists():
                 files.atomic_copy(files.PUBLIC_MAP, backup / 'public-map.xml')
             else:

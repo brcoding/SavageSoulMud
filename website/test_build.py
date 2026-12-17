@@ -45,6 +45,15 @@ class BuildAssetsTest(unittest.TestCase):
         self.assertIn("/images/scorched-skyline.jpg", world)
         self.assertIn("hero-backdrop", index)
 
+    def test_muddoc_markup_fixes(self):
+        build.build()
+        dist = ROOT / "dist"
+        handbook = (dist / "muddocs" / "player-handbook.html").read_text(encoding="utf8")
+        self.assertNotIn('href="muddocs/player-handbook.html"', handbook)
+        self.assertIn('href="/muddocs/player-handbook.html"', handbook)
+        races = (dist / "muddocs" / "races.html").read_text(encoding="utf8")
+        self.assertNotIn("font-size: 8px", races)
+
 
 if __name__ == "__main__":
     unittest.main()
