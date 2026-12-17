@@ -118,6 +118,23 @@ class CandidateReleaseTests(unittest.TestCase):
         self.assertEqual((self.public / 'retired.html').read_text(), 'old page')
         self.assertEqual((self.public / 'mudlet/savsoul.xml').read_text(), 'client package')
 
+    def test_file_replaced_by_directory_rolls_back_and_keeps_untracked(self):
+        self.write(self.public, 'guide', 'original guide')
+        self.write(self.public, 'kept/local.txt', 'leave me')
+        self.old['files']['public/guide'] = files.digest(self.public / 'guide')
+        files.write_journal(self.state / 'current.json', self.old)
+        self.write(self.stage, 'public/guide/index.html', 'index')
+        self.write(self.stage, 'public/guide/sub/note.html', 'note')
+        self.new['files'] = {
+            str(p.relative_to(self.stage)): files.digest(p) for p in self.stage.rglob('*') if p.is_file()}
+        self.wait_services.side_effect = RuntimeError('services down')
+        with self.assertRaisesRegex(RuntimeError, 'services down'):
+            self.tx.execute(self.stage, self.new)
+        self.assertTrue((self.public / 'guide').is_file())
+        self.assertEqual((self.public / 'guide').read_text(), 'original guide')
+        self.assertFalse((self.public / 'guide' / 'index.html').exists())
+        self.assertEqual((self.public / 'kept' / 'local.txt').read_text(), 'leave me')
+
     def test_removed_bridge_module_requires_restart(self):
         self.write(self.root, 'tools/web-terminal/obsolete.py', 'old module')
         self.old['files']['tools/web-terminal/obsolete.py'] = files.digest(

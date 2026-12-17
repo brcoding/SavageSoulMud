@@ -53,6 +53,12 @@ class BuildAssetsTest(unittest.TestCase):
         self.assertIn('href="/muddocs/player-handbook.html"', handbook)
         races = (dist / "muddocs" / "races.html").read_text(encoding="utf8")
         self.assertNotIn("font-size: 8px", races)
+        self.assertIn('name="viewport"', races)
+        self.assertIn('name="viewport"', handbook)
+        self.assertIn('Chapter 3:      "Your Health and Abilities"', handbook)
+        self.assertIn("white-space: pre-wrap", handbook)
+        self.assertIn("overflow-wrap: anywhere", handbook)
+        self.assertIn("max-width: 720px", handbook)
 
 
 if __name__ == "__main__":
