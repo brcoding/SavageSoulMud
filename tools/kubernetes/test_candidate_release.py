@@ -99,6 +99,120 @@ class CandidateReleaseTests(unittest.TestCase):
         self.assertEqual((self.root / 'bin/savsoul').read_text(), 'old binary')
         self.assertFalse((self.state / 'active.json').exists())
 
+    def test_omitted_public_file_is_removed_then_restored(self):
+        self.write(self.public, 'retired.html', 'old page')
+        self.write(self.public, 'mudlet/savsoul.xml', 'client package')
+        self.old['files']['public/retired.html'] = files.digest(self.public / 'retired.html')
+        files.write_journal(self.state / 'current.json', self.old)
+        real = self.tx.restore_public
+
+        def wrapped(backup):
+            self.assertFalse((self.public / 'retired.html').exists())
+            self.assertEqual((self.public / 'mudlet/savsoul.xml').read_text(), 'client package')
+            real(backup)
+
+        self.tx.restore_public = wrapped
+        self.wait_services.side_effect = [RuntimeError('bad editor'), None]
+        with self.assertRaisesRegex(RuntimeError, 'bad editor'):
+            self.tx.execute(self.stage, self.new)
+        self.assertEqual((self.public / 'retired.html').read_text(), 'old page')
+        self.assertEqual((self.public / 'mudlet/savsoul.xml').read_text(), 'client package')
+
+    def test_file_replaced_by_directory_rolls_back_and_keeps_untracked(self):
+        self.write(self.public, 'guide', 'original guide')
+        self.write(self.public, 'kept/local.txt', 'leave me')
+        self.old['files']['public/guide'] = files.digest(self.public / 'guide')
+        files.write_journal(self.state / 'current.json', self.old)
+        self.write(self.stage, 'public/guide/index.html', 'index')
+        self.write(self.stage, 'public/guide/sub/note.html', 'note')
+        self.new['files'] = {
+            str(p.relative_to(self.stage)): files.digest(p) for p in self.stage.rglob('*') if p.is_file()}
+        self.wait_services.side_effect = RuntimeError('services down')
+        with self.assertRaisesRegex(RuntimeError, 'services down'):
+            self.tx.execute(self.stage, self.new)
+        self.assertTrue((self.public / 'guide').is_file())
+        self.assertEqual((self.public / 'guide').read_text(), 'original guide')
+        self.assertFalse((self.public / 'guide' / 'index.html').exists())
+        self.assertEqual((self.public / 'kept' / 'local.txt').read_text(), 'leave me')
+
+    def _manifest(self, stage, revision, version):
+        return {'revision': revision, 'version': version, 'files': {
+            str(p.relative_to(stage)): files.digest(p) for p in stage.rglob('*') if p.is_file()}}
+
+    def test_file_and_directory_swap_commits_then_rolls_back_with_dir_mode(self):
+        self.write(self.public, 'guide', 'original guide')
+        self.old['files']['public/guide'] = files.digest(self.public / 'guide')
+        files.write_journal(self.state / 'current.json', self.old)
+        self.write(self.stage, 'public/guide/index.html', 'release one index')
+        release_one = self._manifest(self.stage, 'c' * 40, '1.0.2')
+
+        calls = {'n': 0}
+
+        def wait_services():
+            calls['n'] += 1
+            if calls['n'] == 2:
+                guide = self.public / 'guide'
+                self.assertTrue(guide.is_file())
+                self.assertEqual(guide.read_text(), 'release two guide')
+                raise RuntimeError('services down')
+
+        self.wait_services.side_effect = wait_services
+        self.tx.execute(self.stage, release_one)
+        self.assertEqual((self.public / 'guide' / 'index.html').read_text(), 'release one index')
+        self.assertEqual((self.public / 'guide').stat().st_mode & 0o777, 0o750)
+        index = self.stage / 'public' / 'guide' / 'index.html'
+        index.unlink()
+        index.parent.rmdir()
+        self.write(self.stage, 'public/guide', 'release two guide')
+        release_two = self._manifest(self.stage, 'd' * 40, '1.0.3')
+        with self.assertRaisesRegex(RuntimeError, 'services down'):
+            self.tx.execute(self.stage, release_two)
+        restored = self.public / 'guide' / 'index.html'
+        self.assertTrue(restored.is_file())
+        self.assertEqual(restored.read_text(), 'release one index')
+        self.assertEqual(restored.parent.stat().st_mode & 0o777, 0o750)
+
+    def test_restore_public_replay_is_idempotent_for_both_swap_directions(self):
+        self.write(self.public, 'guide', 'original guide')
+        self.old['files']['public/guide'] = files.digest(self.public / 'guide')
+        files.write_journal(self.state / 'current.json', self.old)
+        self.write(self.stage, 'public/guide/index.html', 'release one index')
+        release_one = self._manifest(self.stage, 'c' * 40, '1.0.2')
+        backups = []
+        real = self.tx.restore_public
+
+        def wrapped(backup):
+            real(backup)
+            backups.append(backup)
+
+        self.tx.restore_public = wrapped
+        self.wait_services.side_effect = [RuntimeError('services down'), None]
+        with self.assertRaisesRegex(RuntimeError, 'services down'):
+            self.tx.execute(self.stage, release_one)
+        self.assertTrue((self.public / 'guide').is_file())
+        self.assertEqual((self.public / 'guide').read_text(), 'original guide')
+        real(backups[-1])
+        self.assertTrue((self.public / 'guide').is_file())
+        self.assertEqual((self.public / 'guide').read_text(), 'original guide')
+
+        self.wait_services.side_effect = None
+        self.tx.execute(self.stage, release_one)
+        self.assertTrue((self.public / 'guide' / 'index.html').is_file())
+        index = self.stage / 'public' / 'guide' / 'index.html'
+        index.unlink()
+        index.parent.rmdir()
+        self.write(self.stage, 'public/guide', 'release two guide')
+        release_two = self._manifest(self.stage, 'd' * 40, '1.0.3')
+        self.wait_services.side_effect = [RuntimeError('services down'), None]
+        with self.assertRaisesRegex(RuntimeError, 'services down'):
+            self.tx.execute(self.stage, release_two)
+        self.assertTrue((self.public / 'guide').is_dir())
+        self.assertEqual((self.public / 'guide' / 'index.html').read_text(), 'release one index')
+        self.assertEqual((self.public / 'guide').stat().st_mode & 0o777, 0o750)
+        real(backups[-1])
+        self.assertTrue((self.public / 'guide').is_dir())
+        self.assertEqual((self.public / 'guide' / 'index.html').read_text(), 'release one index')
+
     def test_removed_bridge_module_requires_restart(self):
         self.write(self.root, 'tools/web-terminal/obsolete.py', 'old module')
         self.old['files']['tools/web-terminal/obsolete.py'] = files.digest(

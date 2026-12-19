@@ -68,9 +68,9 @@ copy over to the restored executable. An incomplete rollback retains
 `state/runner/release-in-progress`; editor startup
 stays frozen and subsequent releases fail closed. Do not simply delete markers.
 An operator must inspect the named private backup's `journal.json`,
-`public-journal.json`, `previous.json`, data snapshot and copyover status, restore
+`public-journal.json`, `public-dirs.json`, `previous.json`, data snapshot and copyover status, restore
 files with the immutable receiver helpers, and verify the game and supporting
-services before clearing recovery state. A committed receipt with an interrupted
+services before clearing recovery state. `restore_public()` is idempotent to replay if an interrupted rollback left recovery markers behind. A committed receipt with an interrupted
 response is safe to retry for that same revision after health verification.
 
 Backups contain private saves and remain on the retained volume. Do not upload

@@ -237,10 +237,28 @@ class ReleaseTests(unittest.TestCase):
             command.assert_not_called()
 
     def test_privileged_site_names_are_static_only(self):
-        for name in ('vendor/shadow', 'vendor/.htaccess', 'config.php', '../index.html'):
+        for name in ('vendor/shadow', 'vendor/.htaccess', 'config.php', '../index.html',
+                     'images/.htaccess', 'images/../evil.png', 'muddocs/shell.php', 'other/a.png'):
             self.assertFalse(entry.website_name(name))
         self.assertTrue(entry.website_name('vendor/xterm.js'))
         self.assertTrue(entry.website_name('index.au.html'))
+        for name in ('images/header.png', 'plan/Master.jpg', 'muddocs/races.html'):
+            self.assertTrue(entry.website_name(name))
+
+    def test_publish_creates_nested_site_dirs_and_restore_rolls_back(self):
+        source, public, backups = self.base / 'public', self.base / 'website', self.base / 'sites'
+        public.mkdir()
+        backups.mkdir()
+        self.write(source, 'images/header.png', b'new-header')
+        with patch.object(entry, 'STATE', str(self.base)), \
+                patch.object(entry, 'PUBLIC', str(public)), \
+                patch.object(entry, 'BACKUPS', str(backups)), \
+                patch.object(entry, 'public_content', side_effect=lambda path: Path(path).read_bytes()):
+            entry.publish('c' * 40)
+            self.assertEqual((public / 'images' / 'header.png').read_bytes(), b'new-header')
+            self.assertTrue((public / 'images').is_dir())
+            entry.restore_site('c' * 40)
+        self.assertFalse((public / 'images' / 'header.png').exists())
 
     def test_fifo_source_rejected_without_blocking(self):
         fifo = self.base / 'pipe'

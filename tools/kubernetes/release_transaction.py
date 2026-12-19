@@ -90,34 +90,106 @@ class Transaction:
         if result.stdout.strip() != expected:
             raise ValueError('Executable build identity does not match the manifest')
 
-    def publish(self, stage, backup, manifest):
+    def publish(self, stage, backup, manifest, baseline=None):
         journal = []
-        for name in sorted(n for n in manifest['files'] if n.startswith('public/')):
+        created_dirs = []
+        current = {n for n in manifest['files'] if n.startswith('public/')}
+        previous = {n for n in (baseline or {}).get('files', {}) if n.startswith('public/')}
+        deleted = previous - current
+        for name in sorted(deleted, key=lambda n: (n.count('/'), n), reverse=True):
             relative = name.removeprefix('public/')
             target = files.safe_target(self.public, relative)
             old = backup / 'public' / relative
-            if target.exists():
+            if target.is_file():
                 files.atomic_copy(target, old, target.stat().st_mode & 0o777)
             journal.append(relative)
             files.write_journal(backup / 'public-journal.json', journal)
-            target.parent.mkdir(parents=True, exist_ok=True, mode=0o750)
-            for parent in [target.parent, *target.parent.parents]:
-                if parent == self.public:
+            if not target.is_dir():
+                try:
+                    target.unlink(missing_ok=True)
+                except NotADirectoryError:
+                    pass
+            parent = target.parent
+            while parent != self.public:
+                try:
+                    parent.rmdir()
+                except OSError:
                     break
-                parent.chmod(0o750)
+                parent = parent.parent
+        for name in sorted(current):
+            relative = name.removeprefix('public/')
+            target = files.safe_target(self.public, relative)
+            old = backup / 'public' / relative
+            if target.is_file():
+                files.atomic_copy(target, old, target.stat().st_mode & 0o777)
+            journal.append(relative)
+            files.write_journal(backup / 'public-journal.json', journal)
+            missing = []
+            parent = target.parent
+            while parent != self.public and not parent.exists():
+                missing.append(parent)
+                parent = parent.parent
+            for directory in reversed(missing):
+                rel = directory.relative_to(self.public).as_posix()
+                if rel not in created_dirs:
+                    created_dirs.append(rel)
+                    files.write_journal(backup / 'public-dirs.json', created_dirs)
+                directory.mkdir(mode=0o750)
+                directory.chmod(0o750)
             files.atomic_copy(stage / name, target, 0o640)
 
     def restore_public(self, backup):
         path = backup / 'public-journal.json'
         if not path.exists():
             return
+        dirs_path = backup / 'public-dirs.json'
+        created_list = json.loads(dirs_path.read_text()) if dirs_path.exists() else []
+        created = set(created_list)
         for name in reversed(json.loads(path.read_text())):
             target = files.safe_target(self.public, name)
             old = backup / 'public' / name
-            if old.exists():
+            # A deeper backed-up file can leave this path as a directory.
+            if old.is_file():
+                if target.is_dir() and name in created:
+                    descendants = [
+                        child for child in target.rglob('*')
+                        if child.is_dir() and child.relative_to(self.public).as_posix() in created]
+                    for child in sorted(descendants, key=lambda item: len(item.parts), reverse=True):
+                        try:
+                            child.rmdir()
+                        except OSError:
+                            pass
+                    try:
+                        target.rmdir()
+                    except OSError:
+                        pass
+                missing = []
+                parent = target.parent
+                while parent != self.public and not parent.exists():
+                    missing.append(parent)
+                    parent = parent.parent
+                for directory in reversed(missing):
+                    directory.mkdir(mode=0o750)
+                    directory.chmod(0o750)
                 files.atomic_copy(old, target, old.stat().st_mode & 0o777)
             else:
-                target.unlink(missing_ok=True)
+                if not target.is_dir():
+                    try:
+                        target.unlink(missing_ok=True)
+                    except NotADirectoryError:
+                        pass
+                parent = target.parent
+                while parent != self.public and parent.relative_to(self.public).as_posix() in created:
+                    try:
+                        parent.rmdir()
+                    except OSError:
+                        break
+                    parent = parent.parent
+        for rel in reversed(created_list):
+            try:
+                files.safe_target(self.public, rel).rmdir()
+            except OSError:
+                pass
 
     def copyover(self, backup):
         files.copyover(backup)
@@ -183,7 +255,7 @@ class Transaction:
         try:
             stop_editor(self.root)
             files.apply(stage, backup, filtered, previous, self.root)
-            self.publish(stage, backup, manifest)
+            self.publish(stage, backup, manifest, baseline)
             if files.PUBLIC_MAP.exists():
                 files.atomic_copy(files.PUBLIC_MAP, backup / 'public-map.xml')
             else:
