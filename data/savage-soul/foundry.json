@@ -8,9 +8,18 @@
       "cooldown_seconds": 15,
       "required_tools": [],
       "tool_bonuses": [
-        {"tool": "plasma-cutter", "bonus": 3},
-        {"tool": "arc-welder", "bonus": 2},
-        {"tool": "salvage-prybar", "bonus": 1}
+        {
+          "tool": "plasma-cutter",
+          "bonus": 3
+        },
+        {
+          "tool": "arc-welder",
+          "bonus": 2
+        },
+        {
+          "tool": "salvage-prybar",
+          "bonus": 1
+        }
       ],
       "bonus_chance_pct": 20,
       "bonus_item": "copper-wire",
@@ -24,9 +33,18 @@
       "cooldown_seconds": 15,
       "required_tools": [],
       "tool_bonuses": [
-        {"tool": "plasma-cutter", "bonus": 3},
-        {"tool": "rotary-saw", "bonus": 2},
-        {"tool": "scrap-hatchet", "bonus": 1}
+        {
+          "tool": "plasma-cutter",
+          "bonus": 3
+        },
+        {
+          "tool": "rotary-saw",
+          "bonus": 2
+        },
+        {
+          "tool": "scrap-hatchet",
+          "bonus": 1
+        }
       ],
       "bonus_chance_pct": 20,
       "bonus_item": "rough-timber",
@@ -40,9 +58,18 @@
       "cooldown_seconds": 15,
       "required_tools": [],
       "tool_bonuses": [
-        {"tool": "plasma-cutter", "bonus": 3},
-        {"tool": "power-drill", "bonus": 2},
-        {"tool": "iron-pickaxe", "bonus": 1}
+        {
+          "tool": "plasma-cutter",
+          "bonus": 3
+        },
+        {
+          "tool": "power-drill",
+          "bonus": 2
+        },
+        {
+          "tool": "iron-pickaxe",
+          "bonus": 1
+        }
       ],
       "bonus_chance_pct": 20,
       "bonus_item": "scrap-iron",
@@ -56,9 +83,18 @@
       "cooldown_seconds": 15,
       "required_tools": [],
       "tool_bonuses": [
-        {"tool": "plasma-cutter", "bonus": 3},
-        {"tool": "power-drill", "bonus": 2},
-        {"tool": "iron-pickaxe", "bonus": 1}
+        {
+          "tool": "plasma-cutter",
+          "bonus": 3
+        },
+        {
+          "tool": "power-drill",
+          "bonus": 2
+        },
+        {
+          "tool": "iron-pickaxe",
+          "bonus": 1
+        }
       ],
       "bonus_chance_pct": 20,
       "bonus_item": "raw-copper",
@@ -70,10 +106,20 @@
       "item": "titanium-ore",
       "base_yield": 1,
       "cooldown_seconds": 18,
-      "required_tools": ["iron-pickaxe", "power-drill", "plasma-cutter"],
+      "required_tools": [
+        "iron-pickaxe",
+        "power-drill",
+        "plasma-cutter"
+      ],
       "tool_bonuses": [
-        {"tool": "plasma-cutter", "bonus": 2},
-        {"tool": "power-drill", "bonus": 1}
+        {
+          "tool": "plasma-cutter",
+          "bonus": 2
+        },
+        {
+          "tool": "power-drill",
+          "bonus": 1
+        }
       ],
       "bonus_chance_pct": 20,
       "bonus_item": "titanium-ore",
@@ -85,10 +131,20 @@
       "item": "power-cell",
       "base_yield": 1,
       "cooldown_seconds": 18,
-      "required_tools": ["soldering-iron", "arc-welder", "plasma-cutter"],
+      "required_tools": [
+        "soldering-iron",
+        "arc-welder",
+        "plasma-cutter"
+      ],
       "tool_bonuses": [
-        {"tool": "plasma-cutter", "bonus": 2},
-        {"tool": "arc-welder", "bonus": 1}
+        {
+          "tool": "plasma-cutter",
+          "bonus": 2
+        },
+        {
+          "tool": "arc-welder",
+          "bonus": 1
+        }
       ],
       "bonus_chance_pct": 25,
       "bonus_item": "circuit-board",
@@ -100,9 +156,15 @@
       "item": "flux-crystal",
       "base_yield": 1,
       "cooldown_seconds": 20,
-      "required_tools": ["power-drill", "plasma-cutter"],
+      "required_tools": [
+        "power-drill",
+        "plasma-cutter"
+      ],
       "tool_bonuses": [
-        {"tool": "plasma-cutter", "bonus": 2}
+        {
+          "tool": "plasma-cutter",
+          "bonus": 2
+        }
       ],
       "bonus_chance_pct": 20,
       "bonus_item": "alloy-core",
@@ -114,10 +176,20 @@
       "item": "sulfur-crystal",
       "base_yield": 1,
       "cooldown_seconds": 15,
-      "required_tools": ["iron-pickaxe", "power-drill", "plasma-cutter"],
+      "required_tools": [
+        "iron-pickaxe",
+        "power-drill",
+        "plasma-cutter"
+      ],
       "tool_bonuses": [
-        {"tool": "plasma-cutter", "bonus": 2},
-        {"tool": "power-drill", "bonus": 1}
+        {
+          "tool": "plasma-cutter",
+          "bonus": 2
+        },
+        {
+          "tool": "power-drill",
+          "bonus": 1
+        }
       ],
       "bonus_chance_pct": 20,
       "bonus_item": "coal-chunk",
@@ -128,36 +200,315 @@
   "tiers": [
     {
       "name": "Powered Bench",
-      "requirements": {"smelter-core": 2, "gear-assembly": 2, "iron-plate": 4},
+      "requirements": {
+        "smelter-core": 2,
+        "gear-assembly": 2,
+        "iron-plate": 4
+      },
       "xp": 250,
       "credits": 300,
       "quest_points": 5,
       "quest_name": null,
-      "unlock_summary": "Unlocks Tier 1 recipes: steel billets, copper coils, power drill, arc welder, rotary saw, and starter Foundry gear."
+      "unlock_summary": "Unlocks Tier 1 recipes: steel billets, copper coils, power drill, arc welder, rotary saw, and starter Foundry gear.",
+      "stage_title": "Stage 1 of 3: Powered Bench",
+      "summary": "Gather yard salvage, craft Powered Bench parts, and deliver them at the HUB console.",
+      "goals": [
+        {
+          "text": "Acquire a starter tool (buy from Quartermaster Wren or craft at the Work Bench)",
+          "location": "Foundry Supply Crib (south from Concourse) or Work Bench (Foundry Concourse)",
+          "check": {
+            "kind": "carried_any",
+            "items": [
+              "salvage-prybar",
+              "scrap-hatchet",
+              "iron-pickaxe",
+              "soldering-iron"
+            ]
+          }
+        },
+        {
+          "text": "Craft 4 iron plates (gather scrap iron north, coal north then west, smelt iron ingots at Work Bench)",
+          "location": "Outer Salvage Yard (north), Collapsed Scrap Heap (north, west), Work Bench (Foundry Concourse)",
+          "check": {
+            "kind": "deliverable",
+            "item": "iron-plate",
+            "count": 4
+          }
+        },
+        {
+          "text": "Craft 2 gear assemblies (gather raw copper north then east, make copper wire at Work Bench, or reduce scrap skitterer corpses)",
+          "location": "Exposed Copper Cut (north, east) and Work Bench (Foundry Concourse)",
+          "check": {
+            "kind": "deliverable",
+            "item": "gear-assembly",
+            "count": 2
+          }
+        },
+        {
+          "text": "Craft 2 smelter cores (gather rough timber north then north, make lumber planks, combine with iron plates and coal)",
+          "location": "Shattered Timber Yard (north, north) and Work Bench (Foundry Concourse)",
+          "check": {
+            "kind": "deliverable",
+            "item": "smelter-core",
+            "count": 2
+          }
+        }
+      ],
+      "locations": [
+        {
+          "place": "Foundry Gate",
+          "directions": "west of East Southfield",
+          "details": "Notice board for this quest. Use accept here."
+        },
+        {
+          "place": "Foundry Concourse",
+          "directions": "west from Foundry Gate",
+          "details": "Work Bench, HUB Milestone Console, and Foreman Rigs. Deliver here."
+        },
+        {
+          "place": "Foundry Supply Crib",
+          "directions": "south from Concourse",
+          "details": "Quartermaster Wren sells starter tools."
+        },
+        {
+          "place": "Outer Salvage Yard",
+          "directions": "north from Concourse",
+          "details": "Rusted hull pile and scrap skitterers."
+        },
+        {
+          "place": "Collapsed Scrap Heap",
+          "directions": "north, west from Concourse",
+          "details": "Coal and slag seam. Rust crawlers."
+        },
+        {
+          "place": "Exposed Copper Cut",
+          "directions": "north, east from Concourse",
+          "details": "Green copper vein. Copper beetles."
+        },
+        {
+          "place": "Shattered Timber Yard",
+          "directions": "north, north from Concourse",
+          "details": "Seasoned beam stack. Splinter hounds."
+        }
+      ]
     },
     {
       "name": "Automated Assembly",
-      "requirements": {"reinforced-frame": 2, "motor-assembly": 2, "circuit-board": 3},
+      "requirements": {
+        "reinforced-frame": 2,
+        "motor-assembly": 2,
+        "circuit-board": 3
+      },
       "xp": 600,
       "credits": 750,
       "quest_points": 5,
       "quest_name": null,
-      "unlock_summary": "Unlocks Tier 2 recipes: titanium ingots, alloy plates, plasma cutter, auto-extractor rig, power maul, and composite armor."
+      "unlock_summary": "Unlocks Tier 2 recipes: titanium ingots, alloy plates, plasma cutter, auto-extractor rig, power maul, and composite armor.",
+      "stage_title": "Stage 2 of 3: Automated Assembly",
+      "summary": "Upgrade to a Tier 1 power tool, craft Automated Assembly parts, and deliver them at the HUB console.",
+      "goals": [
+        {
+          "text": "Upgrade to a Tier 1 power tool (arc welder, power drill, or rotary saw)",
+          "location": "Assembly Floor (west from Concourse) at Pressing Table or Foundry Bandsaw",
+          "check": {
+            "kind": "carried_any",
+            "items": [
+              "arc-welder",
+              "power-drill",
+              "rotary-saw"
+            ]
+          }
+        },
+        {
+          "text": "Craft 2 reinforced frames (smelt steel billets at Arc Smelter, press with iron plates and lumber planks)",
+          "location": "Arc Smelter and Pressing Table on Assembly Floor (west from Concourse)",
+          "check": {
+            "kind": "deliverable",
+            "item": "reinforced-frame",
+            "count": 2
+          }
+        },
+        {
+          "text": "Craft 3 circuit boards (make copper coils and press with iron plates, or salvage from Capacitor Ruin)",
+          "location": "Pressing Table on Assembly Floor (west) or Capacitor Ruin (west, west, south, east)",
+          "check": {
+            "kind": "deliverable",
+            "item": "circuit-board",
+            "count": 3
+          }
+        },
+        {
+          "text": "Craft 2 motor assemblies (gather power cells in Capacitor Ruin with soldering iron, weld servo motors and copper coils)",
+          "location": "Capacitor Ruin (west, west, south, east) and Pressing Table on Assembly Floor (west)",
+          "check": {
+            "kind": "deliverable",
+            "item": "motor-assembly",
+            "count": 2
+          }
+        }
+      ],
+      "locations": [
+        {
+          "place": "Foundry Concourse",
+          "directions": "hub of the works",
+          "details": "Work Bench, HUB Milestone Console, and Foreman Rigs. Deliver here."
+        },
+        {
+          "place": "Assembly Floor",
+          "directions": "west from Concourse",
+          "details": "Arc Smelter, Pressing Table, and Foundry Bandsaw."
+        },
+        {
+          "place": "Heavy Fabrication Bay",
+          "directions": "west, west from Concourse",
+          "details": "Path toward the quarry and capacitor rooms."
+        },
+        {
+          "place": "Deep Quarry Trench",
+          "directions": "west, west, south from Concourse",
+          "details": "Path east to Capacitor Ruin. Quarry drones."
+        },
+        {
+          "place": "Capacitor Ruin",
+          "directions": "west, west, south, east from Concourse",
+          "details": "Live capacitor bank, power cells, and circuit boards. Arc sentinels."
+        }
+      ]
     },
     {
       "name": "Heavy Fabrication",
-      "requirements": {"control-unit": 2, "hydraulic-press-module": 2, "alloy-plate": 4, "flux-crystal": 2},
+      "requirements": {
+        "control-unit": 2,
+        "hydraulic-press-module": 2,
+        "alloy-plate": 4,
+        "flux-crystal": 2
+      },
       "xp": 1500,
       "credits": 2000,
       "quest_points": 10,
       "quest_name": "Master of the Southfield Foundry",
-      "unlock_summary": "Unlocks Tier 3 apex builds: overclocked flux core, Artificer Exo-Blade, Titan Foundry Exo-Suit, and repeatable supply contracts."
+      "unlock_summary": "Unlocks Tier 3 apex builds: overclocked flux core, Artificer Exo-Blade, Titan Foundry Exo-Suit, and repeatable supply contracts.",
+      "stage_title": "Stage 3 of 3: Heavy Fabrication",
+      "summary": "Craft Heavy Fabrication parts and flux crystals, then deliver them at the HUB console.",
+      "goals": [
+        {
+          "text": "Craft a Tier 2 plasma cutter at the Plasma Forge with arc welder, or an auto-extractor rig at the Heavy Assembler with power drill",
+          "location": "Plasma Forge and Heavy Assembler in Heavy Fabrication Bay (west, west from Concourse)",
+          "check": {
+            "kind": "carried_any",
+            "items": [
+              "plasma-cutter",
+              "auto-extractor-rig"
+            ]
+          }
+        },
+        {
+          "text": "Craft 4 alloy plates (mine titanium ore in Deep Quarry Trench with iron pickaxe+, smelt titanium ingots at Arc Smelter, assemble with steel billets)",
+          "location": "Deep Quarry Trench (west, west, south), Arc Smelter (west), Heavy Assembler (west, west)",
+          "check": {
+            "kind": "deliverable",
+            "item": "alloy-plate",
+            "count": 4
+          }
+        },
+        {
+          "text": "Craft 2 control units (combine circuit boards, power cells, and copper coils at Heavy Assembler with arc welder)",
+          "location": "Capacitor Ruin (west, west, south, east) and Heavy Fabrication Bay (west, west)",
+          "check": {
+            "kind": "deliverable",
+            "item": "control-unit",
+            "count": 2
+          }
+        },
+        {
+          "text": "Craft 2 hydraulic press modules (combine alloy plates and motor assemblies at Heavy Assembler with power drill)",
+          "location": "Heavy Fabrication Bay (west, west from Concourse)",
+          "check": {
+            "kind": "deliverable",
+            "item": "hydraulic-press-module",
+            "count": 2
+          }
+        },
+        {
+          "text": "Gather 2 flux crystals (extract from overcharged conduits with power drill or plasma cutter)",
+          "location": "Reactor Conduit Vault (west, west, south, east, east from Concourse)",
+          "check": {
+            "kind": "deliverable",
+            "item": "flux-crystal",
+            "count": 2
+          }
+        }
+      ],
+      "locations": [
+        {
+          "place": "Foundry Concourse",
+          "directions": "hub of the works",
+          "details": "HUB Milestone Console. Deliver here."
+        },
+        {
+          "place": "Assembly Floor",
+          "directions": "west from Concourse",
+          "details": "Arc Smelter for titanium ingots and steel billets."
+        },
+        {
+          "place": "Heavy Fabrication Bay",
+          "directions": "west, west from Concourse",
+          "details": "Plasma Forge crafts plasma cutter with arc welder. Heavy Assembler crafts auto-extractor rig with power drill."
+        },
+        {
+          "place": "Deep Quarry Trench",
+          "directions": "west, west, south from Concourse",
+          "details": "Titanium ore outcrop. Needs iron pickaxe or better. Quarry drones."
+        },
+        {
+          "place": "Capacitor Ruin",
+          "directions": "west, west, south, east from Concourse",
+          "details": "Power cells for control units. Arc sentinels."
+        },
+        {
+          "place": "Reactor Conduit Vault",
+          "directions": "west, west, south, east, east from Concourse",
+          "details": "Overcharged conduits for flux crystals. Heavy loader bots."
+        }
+      ]
     }
   ],
   "contract": {
     "name": "Foundry Supply Shipment",
-    "requirements": {"reinforced-frame": 1, "alloy-plate": 2, "control-unit": 1},
+    "requirements": {
+      "reinforced-frame": 1,
+      "alloy-plate": 2,
+      "control-unit": 1
+    },
     "xp": 150,
-    "credits": 600
+    "credits": 600,
+    "summary": "Repeat the Foundry Supply Shipment at the HUB console, and craft Tier 3 apex builds at the Plasma Forge in Heavy Fabrication Bay.",
+    "locations": [
+      {
+        "place": "Heavy Fabrication Bay",
+        "directions": "west, west from Concourse",
+        "details": "Heavy Assembler for contract parts. Plasma Forge for apex gear such as the flux core, Artificer Exo-Blade, and Titan Foundry Exo-Suit."
+      },
+      {
+        "place": "Assembly Floor",
+        "directions": "west from Concourse",
+        "details": "Arc Smelter and Pressing Table for frames, billets, and coils."
+      },
+      {
+        "place": "Capacitor Ruin and Deep Quarry Trench",
+        "directions": "west, west, south, then east or stay south",
+        "details": "Power cells, circuit boards, and titanium ore for alloy plates."
+      },
+      {
+        "place": "HUB Milestone Console",
+        "directions": "Foundry Concourse",
+        "details": "Deliver the Foundry Supply Shipment here."
+      }
+    ]
+  },
+  "quest": {
+    "title": "Rebuild the Southfield Foundry",
+    "giver_location": "Foundry Gate (west of East Southfield) or Foreman Rigs in Foundry Concourse",
+    "intro": "Foreman Rigs needs a reliable hand to restore the Southfield Foundry Works across three stages. Gather raw salvage from the yards and quarry, craft parts at the workstations, and deliver each stage at the HUB Milestone Console in Foundry Concourse."
   }
 }

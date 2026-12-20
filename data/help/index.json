@@ -153,8 +153,7 @@
     "category": "Guides",
     "aliases": [
       "unfinished",
-      "features",
-      "quests"
+      "features"
     ],
     "wizard": false,
     "file": "limitations.md"
@@ -890,6 +889,18 @@
     ],
     "wizard": false,
     "file": "foundry.md"
+  },
+  {
+    "id": "quests",
+    "title": "Quests and the Foundry guide",
+    "category": "Guides",
+    "aliases": [
+      "quest",
+      "accept",
+      "journal"
+    ],
+    "wizard": false,
+    "file": "quests.md"
   },
   {
     "id": "gather",

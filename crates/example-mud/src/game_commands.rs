@@ -77,6 +77,9 @@ pub(crate) fn register(app: &mut App) {
             "workshop",
             "milestones",
             "deliver",
+            "quest",
+            "quests",
+            "accept",
         ],
     );
     registry.replace("look", look);
@@ -137,6 +140,11 @@ fn look(rest: &str) -> Option<Command> {
                 verb: "read_note".into(),
                 arg: rest.into(),
             }
+        } else if ["board", "notice", "notice board"].contains(&lower.as_str()) {
+            Command::SavageSoul {
+                verb: "read_board".into(),
+                arg: rest.into(),
+            }
         } else {
             Command::Look {
                 target: (!rest.is_empty()).then(|| rest.into()),
@@ -188,6 +196,16 @@ mod tests {
             registry.resolve("read", "sign"),
             Some(Command::Look { .. })
         ));
+        assert!(
+            matches!(registry.resolve("read", "board"), Some(Command::SavageSoul { verb, .. }) if verb == "read_board")
+        );
+        assert!(
+            matches!(registry.resolve("quests", ""), Some(Command::SavageSoul { verb, .. }) if verb == "quests")
+        );
+        assert!(
+            matches!(registry.resolve("accept", ""), Some(Command::SavageSoul { verb, .. }) if verb == "accept")
+        );
+        assert_eq!(registry.resolve("q", ""), Some(Command::Quit));
         assert!(matches!(
             registry.resolve("kill", "rat"),
             Some(Command::SavageSoul { .. })

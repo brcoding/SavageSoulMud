@@ -9,7 +9,7 @@ points. `savage_soul/` separates saved state, commands, conditions and combat;
 combat separates initiative, activations, narration and final persistence.
 `creator/` separates draft commands from transactions, `population/` navigation
 from simulation, `crafting/transaction.rs` planning from publication, and
-`foundry/` gathering from milestone delivery.
+`foundry/` gathering from milestone delivery and the guided Foundry quest. Use `read board`, `accept`, `quests`, and `ask rigs` for stage goals and directions.
 `intermud/`, `zebedee/` and `grapevine/` separate transport, command handling and
 delivery; `client_protocols/` separates snapshots, codecs and session updates.
 Plugin scheduling, authored data formats and player commands are unchanged.
@@ -47,6 +47,7 @@ Player-facing verbs and where to find their handlers.
 | `hack` | `hack::command` (`src/hack.rs`) | Terminal puzzles. |
 | `craft`, `reduce`, `recipes`, `reductions`, `resources` | `crafting::command` (`src/crafting.rs`) | Material and crafting actions. |
 | `gather`, `mine`, `chop`, `salvage`, `forage`, `workshop`, `milestones`, `deliver` | `foundry::command` (`src/foundry.rs`) | Foundry node gathering and milestone delivery. |
+| `quests`, `quest`, `accept`, `read board` | `foundry::command` (`src/foundry/quest.rs`) | Foundry quest log, accept, and live notice board. |
 | `screenreader`, `combatlog`, `prompt` | `preferences::command` (`src/preferences.rs`) | Saved presentation preferences. |
 | `intermud`, `i3`, `imud` / `zebedee`, `i2` / `protocols` | `src/intermud/delivery.rs`, `src/zebedee/commands.rs`, `src/client_protocols/commands.rs` | Network adapters and client protocols. |
 

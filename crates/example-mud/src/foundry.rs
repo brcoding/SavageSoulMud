@@ -7,6 +7,7 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 mod gather;
 mod milestones;
+mod quest;
 
 #[derive(Resource, Default)]
 pub(crate) struct NodeCooldowns(pub HashMap<(GrimId, Entity, String), f64>);
@@ -17,6 +18,7 @@ pub(super) struct Catalog {
     pub nodes: BTreeMap<String, Node>,
     pub tiers: Vec<Tier>,
     pub contract: Contract,
+    pub quest: quest::QuestMeta,
 }
 #[derive(Deserialize, Clone)]
 pub(super) struct Node {
@@ -50,6 +52,10 @@ pub(super) struct Tier {
     pub quest_points: u64,
     pub quest_name: Option<String>,
     pub unlock_summary: String,
+    pub stage_title: String,
+    pub summary: String,
+    pub goals: Vec<quest::StageGoal>,
+    pub locations: Vec<quest::StageLocation>,
 }
 #[derive(Deserialize, Clone)]
 pub(super) struct Contract {
@@ -57,6 +63,8 @@ pub(super) struct Contract {
     pub requirements: BTreeMap<String, usize>,
     pub xp: i64,
     pub credits: u64,
+    pub summary: String,
+    pub locations: Vec<quest::StageLocation>,
 }
 
 pub(super) fn load(world: &World) -> Result<Catalog, String> {
@@ -91,8 +99,19 @@ pub(crate) fn command(
         "gather" | "mine" | "chop" | "salvage" | "forage" => gather::gather_node(world, actor, arg),
         "workshop" | "milestones" => milestones::status(world, actor),
         "deliver" => milestones::deliver(world, actor, arg),
+        "quest" | "quests" => quest::status(world, actor, arg),
+        "accept" => quest::accept(world, actor, arg),
+        "read_board" => quest::read_board(world, actor, arg),
         _ => Err("Unknown foundry command.".into()),
     }
+}
+
+pub(crate) fn ask_rigs(world: &mut World, actor: Entity, topic: &str) -> Result<(), String> {
+    quest::ask_rigs(world, actor, topic)
+}
+
+pub(crate) fn quest_note(world: &World, actor: Entity) -> Option<String> {
+    quest::foundry_note(world, actor)
 }
 
 pub(super) fn say(world: &mut World, actor: Entity, text: String) -> Result<(), String> {
