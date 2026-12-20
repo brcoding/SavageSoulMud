@@ -121,6 +121,7 @@ impl Plugin for SavageSoulPlugin {
                     crate::desk::tick_venom,
                     crate::royal_oak::tick,
                     crate::foundry::tick,
+                    crate::foundry::on_say,
                     crate::conditions::tick,
                     crate::population::tick,
                     crate::medical::tick,

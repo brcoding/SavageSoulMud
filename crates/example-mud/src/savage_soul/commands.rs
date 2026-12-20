@@ -306,6 +306,7 @@ fn dispatch_immediate(
         "protocols" => return (crate::client_protocols::command(world, actor, arg)).map(|_| true),
         "grapevine" | "gv" => return (crate::grapevine::command(world, actor, arg)).map(|_| true),
         "ask" | "talk" => return (crate::royal_oak::ask(world, actor, arg)).map(|_| true),
+        "tell" => return crate::royal_oak::route_tell(world, actor, arg),
         "press" => return (crate::morlock::press(world, actor, arg)).map(|_| true),
         "hack" => return (crate::hack::command(world, actor, arg)).map(|_| true),
         "craft" | "reduce" | "recipes" | "reductions" | "resources" => {

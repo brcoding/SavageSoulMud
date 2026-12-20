@@ -10,6 +10,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 mod gather;
 mod milestones;
 mod quest;
+mod speech;
+pub(crate) use speech::on_say;
 
 #[derive(Resource, Default)]
 pub(crate) struct NodeCooldowns(pub HashMap<(GrimId, Entity, String), f64>);
