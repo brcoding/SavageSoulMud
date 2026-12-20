@@ -14,6 +14,14 @@ pub fn parse_command(registry: &CommandRegistry<Command>, input: &str) -> Option
         return None;
     }
 
+    if let Some(speech) = trimmed.strip_prefix('\'') {
+        let text = speech.trim();
+        return (!text.is_empty()).then(|| Command::Channel {
+            channel: "say".to_string(),
+            text: text.to_string(),
+        });
+    }
+
     let (word, rest) = trimmed.split_once(' ').unwrap_or((trimmed, ""));
     registry.resolve(word, rest.trim())
 }
@@ -307,11 +315,44 @@ mod tests {
     }
 
     #[test]
-    fn test_say_quote_is_not_a_command() {
-        // The `'` shorthand is gone: not a registered name, and no command
-        // starts with it, so it resolves to nothing.
-        assert_eq!(parse("' hello"), None);
+    fn test_say_quote_shorthand() {
+        assert_eq!(
+            parse("'what work?"),
+            Some(Command::Channel {
+                channel: "say".to_string(),
+                text: "what work?".to_string()
+            })
+        );
+        assert_eq!(
+            parse("' hello"),
+            Some(Command::Channel {
+                channel: "say".to_string(),
+                text: "hello".to_string()
+            })
+        );
         assert_eq!(parse("'"), None);
+        assert_eq!(parse("'   "), None);
+        assert_eq!(
+            parse("  'hello"),
+            Some(Command::Channel {
+                channel: "say".to_string(),
+                text: "hello".to_string()
+            })
+        );
+        assert_eq!(
+            parse("'n"),
+            Some(Command::Channel {
+                channel: "say".to_string(),
+                text: "n".to_string()
+            })
+        );
+        assert_eq!(
+            parse("'don't stop"),
+            Some(Command::Channel {
+                channel: "say".to_string(),
+                text: "don't stop".to_string()
+            })
+        );
     }
 
     #[test]

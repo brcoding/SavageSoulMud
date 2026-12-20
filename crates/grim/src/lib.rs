@@ -15,6 +15,7 @@ pub use grim_core::*;
 // them at the crate root (and via `prelude`) so `grim::X` / `grim::prelude::X`
 // stay stable downstream.
 pub mod prelude;
+pub use grim_actor::visibility::Visibility;
 pub use grim_actor::{
     Actor, AttemptWalk, Character, Creature, DarkVision, InRoom, Linkdead, OutputHistory, Player,
     Role, StoredCharacter, StoredObject,
@@ -24,7 +25,7 @@ pub use grim_auth::{
     CharacterCreationDefaults, LoginCredentials, LoginResult, LoginVersion, ReservedNamePrefixes,
     StartingCredits,
 };
-pub use grim_channel::LastWhisperFrom;
+pub use grim_channel::{ChannelMessage, LastWhisperFrom};
 pub use grim_config::{ConfigDef, ConfigRegistry, Scope as ConfigScope};
 pub use grim_object::{CarriedBy, Object, ObjectPlugin};
 pub use grim_scene::{ConnectedAt, IdleConfig, SceneSystems};

@@ -319,7 +319,7 @@ fn completed(world: &World, actor: Entity) -> String {
     format!("{names}\nQuest points: {points}")
 }
 
-fn progress(world: &World, actor: Entity) -> (u32, u32, bool) {
+pub(super) fn progress(world: &World, actor: Entity) -> (u32, u32, bool) {
     let state = world
         .get::<Character>(actor)
         .and_then(|c| c.game_state.get("foundry"));
