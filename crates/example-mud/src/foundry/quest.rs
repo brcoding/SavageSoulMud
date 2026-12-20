@@ -1,14 +1,14 @@
-//! Foundry quest board, accept, log, and Foreman Rigs advice.
+//! Foundry quest accept, log, and Foreman Rigs advice.
 use super::*;
-use grim::components::Keywords;
-use grim::events::{Command, EngineCommand};
-use grim::{Character, InRoom, StoredObject};
+use grim::{Character, Creature, InRoom, StoredObject};
 use serde::Deserialize;
 
 #[derive(Deserialize, Clone)]
 pub(crate) struct QuestMeta {
     pub title: String,
+    #[allow(dead_code)]
     pub giver_location: String,
+    #[allow(dead_code)]
     pub intro: String,
 }
 impl Default for QuestMeta {
@@ -16,8 +16,9 @@ impl Default for QuestMeta {
         Self {
             title: "Rebuild the Southfield Foundry".into(),
             giver_location:
-                "Foundry Gate (west of East Southfield) or Foreman Rigs in Foundry Concourse".into(),
-            intro: "Foreman Rigs needs a reliable hand to restore the Southfield Foundry Works across three stages. Gather raw salvage from the yards and quarry, craft parts at the workstations, and deliver each stage at the HUB Milestone Console in Foundry Concourse.".into(),
+                "Foreman Rigs in Foundry Concourse (west from East Southfield, through Foundry Gate)"
+                    .into(),
+            intro: "Foreman Rigs in Foundry Concourse needs a reliable hand to restore the Southfield Foundry Works. Talk to him to start, then gather salvage, craft parts, and deliver each stage at the HUB Milestone Console.".into(),
         }
     }
 }
@@ -40,61 +41,30 @@ pub(crate) struct StageLocation {
     pub details: String,
 }
 
-pub(super) fn read_board(world: &mut World, actor: Entity, arg: &str) -> Result<(), String> {
-    if !room_has(world, actor, "foundry:board") {
-        world.write_message(EngineCommand {
-            client: actor,
-            command: Command::Look {
-                target: Some(arg.into()),
-            },
-        });
-        return Ok(());
-    }
-    if world
-        .get::<crate::savage_rules::SoulData>(actor)
-        .is_some_and(|s| s.vision_penalty > 0)
-    {
-        return Err("It is too dark for that. Bring a light or use night vision.".into());
-    }
-    let foundry = load(world)?;
-    let (tier, _, accepted) = progress(world, actor);
-    let mut text = format!(
-        "{}\n{}\nGiver: {}\nLoop: gather scrap, Craft parts at the workshop, Reduce corpses, then Deliver at the HUB console.\n",
-        foundry.quest.title, foundry.quest.intro, foundry.quest.giver_location
-    );
-    if accepted || tier > 0 {
-        text.push_str(&live_card(world, actor, &foundry, tier)?);
-    } else {
-        text.push_str(&stage_card(world, actor, &foundry, 0, false)?);
-        text.push_str("\nUse accept here (or ask rigs west in Foundry Concourse) to start this quest. Use quests anytime to view your goals and locations.");
-    }
-    say(world, actor, text)
-}
-
 pub(super) fn accept(world: &mut World, actor: Entity, arg: &str) -> Result<(), String> {
     ready(world, actor, "accept")?;
     let key = arg.trim().to_ascii_lowercase();
     if !matches!(
         key.as_str(),
-        "" | "quest" | "foundry" | "foundry quest" | "contract" | "job" | "board"
+        "" | "quest" | "foundry" | "foundry quest" | "contract" | "job" | "work" | "help"
     ) {
         return Err("Use accept, accept quest, or accept foundry.".into());
     }
-    if !at_giver(world, actor) {
-        return Err("Visit the notice board at Foundry Gate (west of East Southfield) or Foreman Rigs in Foundry Concourse.".into());
+    if !at_rigs(world, actor) {
+        return Err("Foreman Rigs handles new hands in the Foundry Concourse (west of East Southfield, through Foundry Gate). Head there and talk to him.".into());
     }
     let foundry = load(world)?;
     let (tier, _, accepted) = progress(world, actor);
-    if accepted || tier as usize >= foundry.tiers.len() {
-        return status(world, actor, "");
+    if !accepted && (tier as usize) < foundry.tiers.len() {
+        let card = stage_card(world, actor, &foundry, tier, true)?;
+        super::persist_accept(world, actor)?;
+        return say(
+            world,
+            actor,
+            format!("Foreman Rigs nods and puts you on the job.\n{card}"),
+        );
     }
-    let card = stage_card(world, actor, &foundry, tier, true)?;
-    super::persist_accept(world, actor)?;
-    say(
-        world,
-        actor,
-        format!("Quest accepted: {}.\n{card}", foundry.quest.title),
-    )
+    status(world, actor, "")
 }
 
 pub(super) fn status(world: &mut World, actor: Entity, arg: &str) -> Result<(), String> {
@@ -113,10 +83,9 @@ pub(super) fn status(world: &mut World, actor: Entity, arg: &str) -> Result<(), 
         ));
         text.push_str(&stage_card(world, actor, &foundry, tier, true)?);
     } else if (tier as usize) < foundry.tiers.len() {
-        text.push_str(&format!(
-            "\nAvailable Quest: {}\nGo west from East Southfield to Foundry Gate, read board, and use accept. Or visit Foreman Rigs in Foundry Concourse.",
-            foundry.quest.title
-        ));
+        text.push_str(
+            "\nAvailable Lead: Foreman Rigs in Foundry Concourse (west of East Southfield, through Foundry Gate) is looking for help getting the Foundry back online. Talk to him there.",
+        );
     } else {
         text.push_str(&format!(
             "\nRepeatable Contract: {} (completed {contracts})",
@@ -130,33 +99,47 @@ pub(super) fn status(world: &mut World, actor: Entity, arg: &str) -> Result<(), 
 }
 
 pub(super) fn ask_rigs(world: &mut World, actor: Entity, _topic: &str) -> Result<(), String> {
+    if !at_rigs(world, actor) {
+        return Err("Foreman Rigs is not here.".into());
+    }
     let foundry = load(world)?;
     let (tier, _, accepted) = progress(world, actor);
-    let mut text = String::from("Foreman Rigs says, ");
-    if (tier as usize) >= foundry.tiers.len() {
-        text.push_str(&format!(
-            "\"The works are running. Bring the next {} when you can.\"",
-            foundry.contract.name
-        ));
-        text.push_str(&contract_card(world, actor, &foundry)?);
-    } else {
-        let summary = &foundry.tiers[tier as usize].summary;
-        if !summary.is_empty() {
-            text.push_str(&format!("\"{summary}\"\n"));
-        }
-        text.push_str(&stage_card(
+    if !accepted && tier == 0 {
+        ready(world, actor, "accept")?;
+        let card = stage_card(world, actor, &foundry, 0, true)?;
+        super::persist_accept(world, actor)?;
+        return say(
             world,
             actor,
-            &foundry,
-            tier,
-            accepted || tier > 0,
-        )?);
-        if !accepted && tier == 0 {
-            text.push_str(
-                "\nRun accept right here in Foundry Concourse to start tracking it in quests.",
+            format!(
+                "Foreman Rigs nods and hands you a battered work slip.\nForeman Rigs says, \"Good. Start by getting the Powered Bench back online. Quartermaster Wren south in the Supply Crib has starter tools if you need them, and the yards are north. Check quests anytime to review your goals and directions.\"\n{card}"
+            ),
+        );
+    }
+    if (accepted || tier > 0) && (tier as usize) < foundry.tiers.len() {
+        let stage = &foundry.tiers[tier as usize];
+        if has_all_requirements(world, actor, stage) {
+            return say(
+                world,
+                actor,
+                format!(
+                    "Foreman Rigs glances at your pack and grins.\nForeman Rigs says, \"Looks like you have everything for {}. Step up to the HUB console right here and use deliver.\"",
+                    stage_label(stage)
+                ),
             );
         }
+        let mut text = String::new();
+        if !stage.summary.is_empty() {
+            text.push_str(&format!("Foreman Rigs says, \"{}\"\n", stage.summary));
+        }
+        text.push_str(&stage_card(world, actor, &foundry, tier, true)?);
+        return say(world, actor, text);
     }
+    let mut text = format!(
+        "Foreman Rigs says, \"The works are running. Bring the next {} when you can.\"",
+        foundry.contract.name
+    );
+    text.push_str(&contract_card(world, actor, &foundry)?);
     say(world, actor, text)
 }
 
@@ -192,25 +175,6 @@ pub(super) fn foundry_note(world: &World, actor: Entity) -> Option<String> {
     Some(format!(
         "Active Foundry quest: {title}. Use quests for goals and locations."
     ))
-}
-
-fn live_card(
-    world: &mut World,
-    actor: Entity,
-    foundry: &Catalog,
-    tier: u32,
-) -> Result<String, String> {
-    if (tier as usize) < foundry.tiers.len() {
-        stage_card(world, actor, foundry, tier, true)
-    } else {
-        let mut text = format!("Repeatable Contract: {}", foundry.contract.name);
-        if !foundry.contract.summary.is_empty() {
-            text.push('\n');
-            text.push_str(&foundry.contract.summary);
-        }
-        text.push_str(&contract_card(world, actor, foundry)?);
-        Ok(text)
-    }
 }
 
 fn stage_card(
@@ -372,27 +336,28 @@ fn progress(world: &World, actor: Entity) -> (u32, u32, bool) {
     (num("tier"), num("contracts_completed"), accepted)
 }
 
-fn at_giver(world: &mut World, actor: Entity) -> bool {
-    if room_has(world, actor, "foundry:board") || room_has(world, actor, "foundry:hub") {
-        return true;
-    }
+pub(super) fn at_rigs(world: &mut World, actor: Entity) -> bool {
     let Some(room) = world.get::<InRoom>(actor).map(|r| r.room) else {
         return false;
     };
     world
-        .query::<(&GrimName, &InRoom)>()
+        .query_filtered::<(&GrimName, &InRoom, &crate::savage_rules::SoulData), With<Creature>>()
         .iter(world)
-        .any(|(n, loc)| loc.room == room && n.0.eq_ignore_ascii_case("Foreman Rigs"))
+        .any(|(n, loc, s)| {
+            loc.room == room && n.0.eq_ignore_ascii_case("Foreman Rigs") && !s.is_incapacitated()
+        })
 }
 
-fn room_has(world: &mut World, actor: Entity, key: &str) -> bool {
-    let Some(room) = world.get::<InRoom>(actor).map(|r| r.room) else {
+fn has_all_requirements(world: &mut World, actor: Entity, stage: &Tier) -> bool {
+    let Ok(catalog) = crate::crafting::load(world) else {
         return false;
     };
-    world
-        .query::<(&Keywords, &InRoom)>()
-        .iter(world)
-        .any(|(k, loc)| loc.room == room && k.0.iter().any(|item| item == key))
+    let pack = crate::shop::held(world, actor);
+    let (weapon, armor) = equipped_names(world, actor);
+    stage
+        .requirements
+        .iter()
+        .all(|(id, need)| count_item(&catalog, &pack, &weapon, &armor, id, true) >= *need)
 }
 
 #[cfg(test)]
@@ -517,7 +482,12 @@ mod tests {
         world.insert_resource(crate::seed::AreaBlueprintDir(dir.join("areas")));
         world.insert_resource(grim::plugins::PersistenceConfig { dir: dir.clone() });
         let room = world.spawn_empty().id();
-        world.spawn((Keywords(vec!["foundry:board".into()]), InRoom { room }));
+        world.spawn((
+            Creature,
+            GrimName("Foreman Rigs".into()),
+            crate::savage_rules::SoulData::default(),
+            InRoom { room },
+        ));
         let actor = world
             .spawn((
                 GrimName("Failer".into()),

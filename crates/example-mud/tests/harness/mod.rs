@@ -472,6 +472,38 @@ impl Mud {
         }
     }
 
+    /// Move a named actor into the room occupied by `host`.
+    pub fn move_named_to_room_of(&mut self, name: &str, host: &str) {
+        let room = {
+            let mut q = self.app.world_mut().query::<(&GrimName, &InRoom)>();
+            q.iter(self.app.world())
+                .find(|(n, _)| n.0 == host)
+                .map(|(_, loc)| loc.room)
+                .expect("host room")
+        };
+        let mut q = self.app.world_mut().query::<(&GrimName, &mut InRoom)>();
+        let world = self.app.world_mut();
+        if let Some((_, mut loc)) = q.iter_mut(world).find(|(n, _)| n.0 == name) {
+            loc.room = room;
+        }
+    }
+
+    /// Mutate live Savage Soul data for a named player or creature.
+    pub fn edit_soul(
+        &mut self,
+        name: &str,
+        edit: impl FnOnce(&mut example_mud::savage_rules::SoulData),
+    ) {
+        let mut q = self
+            .app
+            .world_mut()
+            .query::<(&GrimName, &mut example_mud::savage_rules::SoulData)>();
+        let world = self.app.world_mut();
+        if let Some((_, mut soul)) = q.iter_mut(world).find(|(n, _)| n.0 == name) {
+            edit(&mut soul);
+        }
+    }
+
     /// Mark the named player's current room dark so vision_penalty can apply.
     pub fn darken_player_room(&mut self, name: &str) {
         let mut q = self

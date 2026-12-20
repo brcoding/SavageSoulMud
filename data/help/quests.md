@@ -4,13 +4,13 @@ Quests
 Use quests or quest to open your quest log from anywhere. Use accept to start a posted quest when you stand at its giver.
 
 Southfield Foundry Works
-Walk west from East Southfield to Foundry Gate. Read board, then use accept. You can also ask rigs or accept beside Foreman Rigs in Foundry Concourse.
+Walk west from East Southfield to Foundry Gate. The help-wanted board points west to Foreman Rigs in Foundry Concourse. Talk to rigs, ask rigs, or accept beside him to start.
 
 The quest is Rebuild the Southfield Foundry. It has three stages. Gather salvage, Craft parts at the workshop, Reduce corpses, then Deliver each stage at the HUB Milestone Console in Foundry Concourse.
 
   quests              Show active goals, live progress, and room directions.
-  accept              Start the Foundry quest at the gate board or with Foreman Rigs.
-  read board          Read the live Foundry posting at Foundry Gate.
+  accept              Start the Foundry quest beside Foreman Rigs.
+  talk to rigs        Talk to Foreman Rigs to start work or review goals.
   ask rigs            Ask Foreman Rigs for your current stage goals and locations.
   workshop            Show the current Foundry checklist.
   deliver             Turn in the current stage at the HUB console.

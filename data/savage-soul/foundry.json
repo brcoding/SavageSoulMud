@@ -258,7 +258,7 @@
         {
           "place": "Foundry Gate",
           "directions": "west of East Southfield",
-          "details": "Notice board for this quest. Use accept here."
+          "details": "Help-wanted posting. Foreman Rigs is west in Foundry Concourse."
         },
         {
           "place": "Foundry Concourse",
@@ -508,7 +508,7 @@
   },
   "quest": {
     "title": "Rebuild the Southfield Foundry",
-    "giver_location": "Foundry Gate (west of East Southfield) or Foreman Rigs in Foundry Concourse",
-    "intro": "Foreman Rigs needs a reliable hand to restore the Southfield Foundry Works across three stages. Gather raw salvage from the yards and quarry, craft parts at the workstations, and deliver each stage at the HUB Milestone Console in Foundry Concourse."
+    "giver_location": "Foreman Rigs in Foundry Concourse (west from East Southfield, through Foundry Gate)",
+    "intro": "Foreman Rigs in Foundry Concourse needs a reliable hand to restore the Southfield Foundry Works. Talk to him to start, then gather salvage, craft parts, and deliver each stage at the HUB Milestone Console."
   }
 }

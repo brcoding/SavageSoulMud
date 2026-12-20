@@ -312,7 +312,7 @@ fn dispatch_immediate(
             return (crate::crafting::command(world, actor, verb, arg)).map(|_| true)
         }
         "gather" | "mine" | "chop" | "salvage" | "forage" | "workshop" | "milestones"
-        | "deliver" | "quest" | "quests" | "accept" | "read_board" => {
+        | "deliver" | "quest" | "quests" | "accept" => {
             return (crate::foundry::command(world, actor, verb, arg)).map(|_| true)
         }
         "spawns" => {

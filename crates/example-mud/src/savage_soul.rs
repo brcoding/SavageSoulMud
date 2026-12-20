@@ -110,6 +110,7 @@ impl Plugin for SavageSoulPlugin {
             .init_resource::<Resting>()
             .init_resource::<crate::royal_oak::Progress>()
             .init_resource::<crate::foundry::NodeCooldowns>()
+            .init_resource::<crate::foundry::FoundryVisits>()
             .add_systems(
                 Update,
                 (
@@ -119,6 +120,7 @@ impl Plugin for SavageSoulPlugin {
                     tick_conditions,
                     crate::desk::tick_venom,
                     crate::royal_oak::tick,
+                    crate::foundry::tick,
                     crate::conditions::tick,
                     crate::population::tick,
                     crate::medical::tick,
