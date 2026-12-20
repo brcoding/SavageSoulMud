@@ -108,6 +108,16 @@ fn put(canvas: &mut [Vec<char>], x: i32, y: i32, glyph: char) -> bool {
 
 /// Place a vertical marker on the first empty nearby cell.
 fn put_marker(canvas: &mut [Vec<char>], x: i32, y: i32, glyph: char, offsets: &[(i32, i32)]) {
+    // Skip markers whose room sits off the canvas. Fallback must not paint one.
+    if x < 0 || y < 0 {
+        return;
+    }
+    let Some(row) = canvas.first() else {
+        return;
+    };
+    if y as usize >= canvas.len() || x as usize >= row.len() {
+        return;
+    }
     for &(dx, dy) in offsets {
         if put(canvas, x + dx, y + dy, glyph) {
             return;
@@ -536,6 +546,20 @@ mod tests {
         // a's cell (x=6) fits; b's (x=9) clips with its gaps, leaving the
         // in-bounds `--` stub from center as the visible trace.
         assert_eq!(rows[2], format!("   {ME}{HL}{HL}{RM}"));
+    }
+
+    #[test]
+    fn off_canvas_room_draws_no_vertical_marker() {
+        let mut exits = HashMap::new();
+        link(&mut exits, e(1), Cardinal::East, e(2));
+        link(&mut exits, e(2), Cardinal::East, e(3));
+        link(&mut exits, e(3), Cardinal::Up, e(4));
+        link(&mut exits, e(3), Cardinal::Down, e(5));
+        let rows = render_map(e(1), &exits, &MapConfig::MINIMAP);
+        let text = rows.join("\n");
+        assert!(!text.contains(UP), "{text}");
+        assert!(!text.contains(DN), "{text}");
+        assert_eq!(rows[3], format!("    {ME}{HL}{HL}{RM}{HL}"));
     }
 
     #[test]
