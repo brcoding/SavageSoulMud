@@ -232,11 +232,24 @@ fn stage_card(
         text.push('\n');
         text.push_str(&stage.summary);
     }
-    for goal in &stage.goals {
-        text.push('\n');
-        text.push_str(&goal_line(&catalog, &pack, &weapon, &armor, goal, live));
-        if !goal.location.is_empty() {
-            text.push_str(&format!("\n  {}", goal.location));
+    if stage.goals.is_empty() {
+        for (id, need) in &stage.requirements {
+            let name = crate::crafting::display(&catalog, id);
+            text.push('\n');
+            if live {
+                let have = count_item(&catalog, &pack, &weapon, &armor, id, true);
+                text.push_str(&format!("[{have}/{need}] {name}"));
+            } else {
+                text.push_str(&format!("[ ] {need} {name}"));
+            }
+        }
+    } else {
+        for goal in &stage.goals {
+            text.push('\n');
+            text.push_str(&goal_line(&catalog, &pack, &weapon, &armor, goal, live));
+            if !goal.location.is_empty() {
+                text.push_str(&format!("\n  {}", goal.location));
+            }
         }
     }
     text.push_str(&location_block(&stage.locations));
@@ -544,6 +557,57 @@ mod tests {
             .is_none());
         let saved = dir.join("characters").join("Failer.json");
         assert!(!saved.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn stage_card_falls_back_to_requirements_when_goals_empty() {
+        let dir = std::env::temp_dir().join(format!(
+            "foundry-stage-{}-{}",
+            std::process::id(),
+            grim::GrimId::new()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("areas")).unwrap();
+        std::fs::create_dir_all(dir.join("savage-soul")).unwrap();
+        std::fs::write(
+            dir.join("savage-soul/foundry.json"),
+            r#"{
+              "passive_bonus_tool": "auto-extractor-rig",
+              "nodes": {},
+              "tiers": [{
+                "name": "Powered Bench",
+                "requirements": {"iron-plate": 4},
+                "xp": 1,
+                "credits": 1,
+                "quest_points": 1,
+                "quest_name": null,
+                "unlock_summary": "Unlocks recipes."
+              }],
+              "contract": {
+                "name": "Foundry Supply Shipment",
+                "requirements": {},
+                "xp": 1,
+                "credits": 1
+              }
+            }"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("savage-soul/crafting.json"),
+            r#"{"items":{"iron-plate":{"name":"iron plate","description":[],"keywords":["craft:iron-plate"],"room_description":""}}}"#,
+        )
+        .unwrap();
+
+        let mut world = World::new();
+        world.insert_resource(crate::seed::AreaBlueprintDir(dir.join("areas")));
+        let actor = world.spawn_empty().id();
+        let foundry = load(&world).unwrap();
+        assert!(foundry.tiers[0].goals.is_empty());
+        let preview = stage_card(&mut world, actor, &foundry, 0, false).unwrap();
+        assert!(preview.contains("[ ] 4 iron plate"), "{preview}");
+        let live = stage_card(&mut world, actor, &foundry, 0, true).unwrap();
+        assert!(live.contains("[0/4] iron plate"), "{live}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

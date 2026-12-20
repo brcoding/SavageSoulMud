@@ -141,6 +141,16 @@ pub(super) fn mark_accepted_state(
         .entry("foundry".into())
         .or_insert_with(|| serde_json::json!({}));
     let obj = entry
+        .as_object()
+        .ok_or("Your Foundry quest record needs repair.")?;
+    for key in ["tier", "contracts_completed"] {
+        if let Some(v) = obj.get(key) {
+            if v.as_u64().and_then(|n| u32::try_from(n).ok()).is_none() {
+                return Err("Your Foundry quest record needs repair.".into());
+            }
+        }
+    }
+    let obj = entry
         .as_object_mut()
         .ok_or("Your Foundry quest record needs repair.")?;
     obj.insert("quest_accepted".into(), serde_json::json!(true));
@@ -465,5 +475,26 @@ mod tests {
         assert!(catalog.tiers[0].locations.is_empty());
         assert!(catalog.contract.summary.is_empty());
         assert!(catalog.contract.locations.is_empty());
+    }
+
+    #[test]
+    fn mark_accepted_rejects_malformed_counters() {
+        let cases = [
+            serde_json::json!({"tier": "2", "contracts_completed": -1}),
+            serde_json::json!({"tier": 1.5, "contracts_completed": 0}),
+            serde_json::json!({"tier": 0, "contracts_completed": 1.5}),
+            serde_json::json!({"tier": (u32::MAX as u64) + 1, "contracts_completed": 0}),
+            serde_json::json!({"tier": 0, "contracts_completed": (u32::MAX as u64) + 1}),
+        ];
+        for foundry in cases {
+            let mut state = HashMap::new();
+            state.insert("foundry".into(), foundry.clone());
+            assert_eq!(
+                mark_accepted_state(&mut state).unwrap_err(),
+                "Your Foundry quest record needs repair."
+            );
+            assert!(state["foundry"].get("quest_accepted").is_none());
+            assert_eq!(state["foundry"], foundry);
+        }
     }
 }
