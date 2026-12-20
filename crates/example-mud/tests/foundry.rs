@@ -596,3 +596,281 @@ fn overflow_rejects_delivery_without_mutating_state() {
     assert_eq!(count(&mud, "Cap", "reinforced-frame"), 1);
     assert_eq!(count(&mud, "Cap", "alloy-plate"), 2);
 }
+
+#[test]
+fn foundry_board_accept_and_quests_persist() {
+    let mut mud = Mud::with_savage_soul();
+    let mut s = login(&mut mud, "guide@example.com", "Guide");
+    mud.send(s, "goto foundry-works:foundry-gate")
+        .assert_contains("Foundry Gate");
+    mud.send(s, "read board")
+        .assert_contains("Rebuild the Southfield Foundry")
+        .assert_contains("Stage 1 of 3: Powered Bench")
+        .assert_contains("Foundry Supply Crib")
+        .assert_contains("Use accept here")
+        .assert_contains("gather")
+        .assert_contains("Craft")
+        .assert_contains("Reduce")
+        .assert_contains("workshop")
+        .assert_contains("Deliver");
+    mud.send(s, "quests")
+        .assert_contains("Available Quest: Rebuild the Southfield Foundry");
+    mud.send(s, "accept")
+        .assert_contains("Quest accepted: Rebuild the Southfield Foundry.")
+        .assert_contains("Stage 1 of 3: Powered Bench");
+    assert_eq!(
+        mud.saved_character("Guide").game_state["foundry"]["quest_accepted"],
+        true
+    );
+    let _ = mud.send(s, "quit");
+    mud.disconnect(s);
+    s = relog(&mut mud, "guide@example.com");
+    s = stash(
+        &mut mud,
+        s,
+        "guide@example.com",
+        "Guide",
+        &[
+            ("salvage-prybar", "salvage prybar", 1),
+            ("iron-plate", "iron plate", 1),
+        ],
+    );
+    mud.send(s, "quests")
+        .assert_contains("Active Quest: Rebuild the Southfield Foundry")
+        .assert_contains("Stage 1 of 3: Powered Bench")
+        .assert_contains("[x]")
+        .assert_contains("[1/4]")
+        .assert_contains("Outer Salvage Yard");
+}
+
+#[test]
+fn accept_keeps_live_xp_and_quest_flag_after_move_or_quit() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "xpkeep@example.com", "Xpkeep");
+    let before = mud.saved_character("Xpkeep").game_state["savage_soul"]["total_xp"]
+        .as_i64()
+        .unwrap();
+    mud.send(s, "awardxp Xpkeep 75")
+        .assert_contains("XP awarded");
+    mud.edit_character("Xpkeep", |c| {
+        c.game_state.get_mut("savage_soul").unwrap()["total_xp"] = serde_json::json!(before);
+        c.game_state.get_mut("savage_soul").unwrap()["stunned"] = serde_json::json!(true);
+    });
+    mud.send(s, "goto foundry-works:foundry-gate")
+        .assert_contains("Foundry Gate");
+    mud.send(s, "accept")
+        .assert_contains("Quest accepted: Rebuild the Southfield Foundry.");
+    mud.send(s, "east").assert_contains("East Southfield");
+    let moved = mud.saved_character("Xpkeep");
+    assert_eq!(moved.game_state["foundry"]["quest_accepted"], true);
+    assert_eq!(
+        moved.game_state["savage_soul"]["total_xp"]
+            .as_i64()
+            .unwrap(),
+        before + 75
+    );
+    assert_eq!(moved.game_state["savage_soul"]["stunned"], false);
+    let _ = mud.send(s, "quit");
+    let quit = mud.saved_character("Xpkeep");
+    assert_eq!(quit.game_state["foundry"]["quest_accepted"], true);
+    assert_eq!(
+        quit.game_state["savage_soul"]["total_xp"].as_i64().unwrap(),
+        before + 75
+    );
+}
+
+#[test]
+fn read_board_fails_in_darkness_at_foundry_gate() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "dark@example.com", "Dark");
+    mud.send(s, "goto foundry-works:foundry-gate")
+        .assert_contains("Foundry Gate");
+    mud.darken_player_room("Dark");
+    let _ = mud.send(s, "look");
+    mud.send(s, "read board")
+        .assert_contains("It is too dark for that. Bring a light or use night vision.");
+}
+
+#[test]
+fn read_board_falls_through_outside_foundry_gate() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "looker@example.com", "Looker");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    let look = mud.send(s, "look board");
+    let text = look.text();
+    assert!(!text.contains("Rebuild the Southfield Foundry"), "{text}");
+    let read = mud.send(s, "read board");
+    let text = read.text();
+    assert!(!text.contains("Rebuild the Southfield Foundry"), "{text}");
+    mud.send(s, "goto savsoul:morlocklakedock")
+        .assert_contains("Tully Lake Docks");
+    mud.send(s, "look board")
+        .assert_contains("The new boards on the dock do not seem to be nailed in place");
+    mud.send(s, "read board")
+        .assert_contains("The new boards on the dock do not seem to be nailed in place");
+    mud.send(s, "goto lpc-praxis:building")
+        .assert_contains("A filthy rat");
+    mud.send(s, "look board")
+        .assert_contains("It is rotting from exposure to the weather.");
+    mud.send(s, "read board")
+        .assert_contains("It is rotting from exposure to the weather.");
+}
+
+#[test]
+fn ask_rigs_and_accept_in_concourse() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "rigs@example.com", "Rigs");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(s, "ask rigs")
+        .assert_contains("Foreman Rigs")
+        .assert_contains("Stage 1 of 3: Powered Bench")
+        .assert_contains("Foundry Supply Crib")
+        .assert_contains("accept");
+    mud.send(s, "accept")
+        .assert_contains("Quest accepted: Rebuild the Southfield Foundry.")
+        .assert_contains("[ ]");
+    mud.send(s, "ask rigs")
+        .assert_contains("Stage 1 of 3: Powered Bench")
+        .assert_contains("[0/4]");
+}
+
+#[test]
+fn deliver_advances_quests_and_completes_foundry() {
+    let mut mud = Mud::with_savage_soul();
+    let mut s = login(&mut mud, "stages@example.com", "Stages");
+    mud.send(s, "goto foundry-works:foundry-gate")
+        .assert_contains("Foundry Gate");
+    mud.send(s, "accept")
+        .assert_contains("Quest accepted: Rebuild the Southfield Foundry.");
+    s = stash(
+        &mut mud,
+        s,
+        "stages@example.com",
+        "Stages",
+        &[
+            ("smelter-core", "smelter core", 2),
+            ("gear-assembly", "gear assembly", 2),
+            ("iron-plate", "iron plate", 4),
+        ],
+    );
+    deliver_here(&mut mud, s, "Stage 2 of 3: Automated Assembly");
+    assert_eq!(
+        mud.saved_character("Stages").game_state["foundry"]["quest_accepted"],
+        true
+    );
+    mud.send(s, "quests")
+        .assert_contains("Stage 2 of 3: Automated Assembly")
+        .assert_contains("reinforced frame")
+        .assert_contains("Assembly Floor");
+    s = stash(
+        &mut mud,
+        s,
+        "stages@example.com",
+        "Stages",
+        &[
+            ("reinforced-frame", "reinforced frame", 2),
+            ("motor-assembly", "motor assembly", 2),
+            ("circuit-board", "circuit board", 3),
+        ],
+    );
+    deliver_here(&mut mud, s, "Stage 3 of 3: Heavy Fabrication");
+    s = stash(
+        &mut mud,
+        s,
+        "stages@example.com",
+        "Stages",
+        &[
+            ("control-unit", "control unit", 2),
+            ("hydraulic-press-module", "hydraulic press module", 2),
+            ("alloy-plate", "alloy plate", 4),
+            ("flux-crystal", "flux crystal", 2),
+        ],
+    );
+    deliver_here(&mut mud, s, "Master of the Southfield Foundry");
+    mud.send(s, "quests")
+        .assert_contains("Master of the Southfield Foundry")
+        .assert_contains("Repeatable Contract: Foundry Supply Shipment")
+        .assert_contains("Plasma Forge");
+}
+
+#[test]
+fn accept_refuses_combat_incapacity_and_wrong_room() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "deny@example.com", "Deny");
+    mud.send(s, "goto foundry-works:foundry-salvage-yard")
+        .assert_contains("Outer Salvage Yard");
+    mud.send(s, "accept").assert_contains(
+        "Visit the notice board at Foundry Gate (west of East Southfield) or Foreman Rigs in Foundry Concourse.",
+    );
+    start_combat(&mut mud, s);
+    mud.send(s, "accept")
+        .assert_contains("Finish combat before you accept.");
+    let _ = mud.send(s, "stop");
+    let s = relog_edit(&mut mud, s, "deny@example.com", "Deny", |c| {
+        c.game_state.get_mut("savage_soul").unwrap()["stunned"] = serde_json::json!(true);
+    });
+    mud.send(s, "goto foundry-works:foundry-gate")
+        .assert_contains("Foundry Gate");
+    mud.send(s, "accept")
+        .assert_contains("You cannot accept in your current condition.");
+}
+
+#[test]
+fn activate_soulboy_mentions_foundry_stage() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "boy@example.com", "Boy");
+    mud.send(s, "east")
+        .assert_contains("Sue gives you a Soulboy");
+    mud.send(s, "goto foundry-works:foundry-gate")
+        .assert_contains("Foundry Gate");
+    mud.send(s, "accept")
+        .assert_contains("Quest accepted: Rebuild the Southfield Foundry.");
+    mud.send(s, "activate soulboy")
+        .assert_contains("Active Foundry quest: Stage 1 of 3: Powered Bench")
+        .assert_contains("Use quests for goals and locations.");
+}
+
+#[test]
+fn progressed_tier_one_without_accept_shows_stage_two() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "tier1@example.com", "Tierone");
+    mud.send(s, "east")
+        .assert_contains("Sue gives you a Soulboy");
+    let s = relog_edit(&mut mud, s, "tier1@example.com", "Tierone", |c| {
+        c.game_state.insert(
+            "foundry".into(),
+            serde_json::json!({"tier": 1, "contracts_completed": 0}),
+        );
+    });
+    mud.send(s, "activate soulboy")
+        .assert_contains("Active Foundry quest: Stage 2 of 3: Automated Assembly")
+        .assert_contains("Use quests for goals and locations.");
+    mud.send(s, "goto foundry-works:foundry-gate")
+        .assert_contains("Foundry Gate");
+    let accepted = mud.send(s, "accept");
+    accepted
+        .assert_contains("Quest accepted: Rebuild the Southfield Foundry.")
+        .assert_contains("Stage 2 of 3: Automated Assembly")
+        .assert_excludes("Stage 1 of 3: Powered Bench");
+    assert_eq!(
+        mud.saved_character("Tierone").game_state["foundry"]["quest_accepted"],
+        true
+    );
+    assert_eq!(
+        mud.saved_character("Tierone").game_state["foundry"]["tier"],
+        1
+    );
+}
+
+#[test]
+fn help_quests_opens_the_quests_guide() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "helpq@example.com", "Helpq");
+    mud.send(s, "help quests")
+        .assert_contains("Quests")
+        .assert_contains("Rebuild the Southfield Foundry")
+        .assert_contains("accept")
+        .assert_contains("Savior of Royal Oak");
+}

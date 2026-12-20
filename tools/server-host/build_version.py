@@ -9,6 +9,8 @@ ROOT = Path(__file__).resolve().parents[2]
 # Immutable starting point: history before versioning was introduced is legacy.
 BASE_REVISION = 'd7dc3ffddb37b49a09ef2d49961c3b946e17c2ec'
 BASE_VERSION = (0, 1, 0)
+# Verified upstream gvanderest/grim commits merged from external non-conventional history.
+UPSTREAM_REVISIONS = ('796acdac8dfea039577ef1759ef0dff2310013fd',)
 HEADER = re.compile(r'^(feat|fix|build|chore|ci|docs|style|refactor|perf|test|revert)'
                     r'(\([^()\r\n]+\))?(!)?: [^\s].*$')
 
@@ -36,9 +38,18 @@ def bump(version, level):
             (major, minor + 1, 0) if level == 1 else (major, minor, patch + 1))
 
 
+def _present_upstream(root):
+    """Return exclude args for pinned upstream SHAs that exist in this repo."""
+    return ['^' + sha for sha in UPSTREAM_REVISIONS
+            if subprocess.run(['git', 'cat-file', '-e', sha + '^{commit}'], cwd=root,
+                              stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode == 0]
+
+
 def introduced_level(parent, revision, root=ROOT):
     """Include nested merge title intent, excluding already reachable commits."""
-    commits = git('rev-list', parent + '..' + revision, root=root).splitlines()
+    commits = git('rev-list', parent + '..' + revision, *_present_upstream(root),
+                  root=root).splitlines()
     return max((commit_intent(sha, root) for sha in commits), default=0)
 
 
@@ -60,7 +71,8 @@ def commit_level(revision, root=ROOT):
     """Use merge title and introduced changes, so a title cannot hide a break."""
     parents = git('show', '-s', '--format=%P', revision, root=root).split()
     level = commit_intent(revision, root)
-    return max(level, introduced_level(parents[0], revision, root)) if len(parents) >= 2 else level
+    return (max(level, introduced_level(parents[0], revision, root))
+            if len(parents) >= 2 else level)
 
 
 def main_version(revision, root=ROOT, baseline=None):
@@ -75,15 +87,16 @@ def main_version(revision, root=ROOT, baseline=None):
     return version
 
 
-def preview_version(base, head, title, number, root=ROOT):
+def preview_version(base, head, title, number, root=ROOT, baseline=None):
     """Require semantic PR title/commits and predict its highest production bump."""
+    baseline = baseline or BASE_REVISION
     if not re.fullmatch(r'[1-9][0-9]*', number):
         raise ValueError('Expected a positive PR number')
-    git('merge-base', '--is-ancestor', BASE_REVISION, head, root=root)
+    git('merge-base', '--is-ancestor', baseline, head, root=root)
     level = message_level(title)
     if level < introduced_level(base, head, root):
         raise ValueError('PR title must carry the highest commit bump: feat for minor, ! for major')
-    version = '.'.join(map(str, bump(main_version(base, root), level)))
+    version = '.'.join(map(str, bump(main_version(base, root, baseline), level)))
     revision = git('rev-parse', '--verify', head + '^{commit}', root=root)
     return version + '-pr.' + number + '+' + revision[:12]
 

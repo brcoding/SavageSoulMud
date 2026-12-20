@@ -20,10 +20,11 @@
             "board",
             "notice",
             "notice board",
-            "sign"
+            "sign",
+            "foundry:board"
           ],
           "description": [
-            "The notice board lists the Foundry loop: gather scrap, timber, coal, and ore. Craft parts at the workstations. Reduce corpses into salvage. Check workshop for the next milestone. Deliver finished work at the HUB console."
+            "The notice board posts the Foundry quest, Rebuild the Southfield Foundry. Read board, then use accept. Use quests for goals. The loop is gather scrap, timber, coal, and ore. Craft parts at the workstations. Reduce corpses into salvage. Check workshop for the next milestone. Deliver finished work at the HUB console."
           ]
         }
       ],
@@ -78,7 +79,7 @@
             "foreman rigs"
           ],
           "description": [
-            "Foreman Rigs keeps the works moving. He tells new hands to gather from the yard nodes, craft at the work bench, reduce corpses with the right tool, check workshop for the next list, and deliver at the HUB console."
+            "Foreman Rigs keeps the works moving. He tells new hands to gather from the yard nodes, craft at the work bench, reduce corpses with the right tool, check workshop for the next list, and deliver at the HUB console. Ask rigs for current quest goals and directions."
           ],
           "room_description": "Foreman Rigs is here, watching the floor.",
           "race": "human",

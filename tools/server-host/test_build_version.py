@@ -93,6 +93,101 @@ class VersionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'highest commit bump'):
             version.preview_version(base, head, 'fix: misleading title', '4', self.root)
 
+    def test_pinned_upstream_merge_uses_merge_classification(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+
+        def git(*args):
+            return version.git(*args, root=root)
+
+        def commit(message):
+            git('commit', '--allow-empty', '-m', message)
+            return git('rev-parse', 'HEAD')
+
+        git('init', '-b', 'main')
+        git('config', 'user.name', 'Version test')
+        git('config', 'user.email', 'test@example.invalid')
+        earlier = commit('Initial import')
+        base = commit('Legacy baseline')
+        git('checkout', '-b', 'upstream', earlier)
+        pinned = commit('Move map up-marker to top-right, down-marker to bottom-left (#159)')
+        with patch.object(version, 'BASE_REVISION', base), \
+                patch.object(version, 'UPSTREAM_REVISIONS', (pinned,)):
+            git('checkout', '-b', 'feature', base)
+            git('merge', '--no-ff', 'upstream', '-m', 'fix(upstream): merge grim main')
+            head = git('rev-parse', 'HEAD')
+            self.assertEqual(version.preview_version(base, head, 'fix: merge grim main', '5', root),
+                             '0.1.1-pr.5+' + head[:12])
+            self.assertEqual(version.preview_version(base, head, 'feat: merge grim main', '5', root),
+                             '0.2.0-pr.5+' + head[:12])
+            with self.assertRaises(ValueError):
+                version.preview_version(base, head, 'not semantic', '5', root)
+            git('checkout', 'main')
+            git('merge', '--no-ff', 'feature', '-m',
+                'Merge pull request #5 from feature\n\nfix: merge grim main')
+            self.assertEqual(version.main_version('HEAD', root), (0, 1, 1))
+
+            git('checkout', 'upstream')
+            extra = commit('Another upstream map tweak')
+            with patch.object(version, 'UPSTREAM_REVISIONS', (pinned, extra)):
+                git('checkout', '-b', 'feature-feat', 'main')
+                git('merge', '--no-ff', 'upstream', '-m', 'feat(upstream): merge grim main')
+                feat_head = git('rev-parse', 'HEAD')
+                main_head = git('rev-parse', 'main')
+                with self.assertRaisesRegex(ValueError, 'highest commit bump'):
+                    version.preview_version(main_head, feat_head, 'fix: merge grim main', '6', root)
+                git('checkout', 'main')
+                git('merge', '--no-ff', 'feature-feat', '-m',
+                    'Merge pull request #6 from feature-feat\n\nfeat: merge grim main')
+                self.assertEqual(version.main_version('HEAD', root), (0, 2, 0))
+
+    def test_unpinned_pre_baseline_unclassified_merge_fails_closed(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+
+        def git(*args):
+            return version.git(*args, root=root)
+
+        def commit(message):
+            git('commit', '--allow-empty', '-m', message)
+            return git('rev-parse', 'HEAD')
+
+        git('init', '-b', 'main')
+        git('config', 'user.name', 'Version test')
+        git('config', 'user.email', 'test@example.invalid')
+        earlier = commit('Initial import')
+        base = commit('Legacy baseline')
+        with patch.object(version, 'BASE_REVISION', base):
+            git('checkout', '-b', 'local', earlier)
+            commit('unclassified local history')
+            git('checkout', '-b', 'feature', base)
+            git('merge', '--no-ff', 'local', '-m', 'fix: merge local branch')
+            head = git('rev-parse', 'HEAD')
+            with self.assertRaises(ValueError):
+                version.preview_version(base, head, 'fix: merge local branch', '8', root)
+            git('checkout', 'main')
+            git('merge', '--no-ff', 'feature', '-m',
+                'Merge pull request #8 from feature\n\nfix: merge local branch')
+            with self.assertRaises(ValueError):
+                version.main_version('HEAD', root)
+
+            git('checkout', '-b', 'outer', base)
+            git('checkout', '-b', 'inner', earlier)
+            commit('nested unclassified history')
+            git('checkout', 'outer')
+            git('merge', '--no-ff', 'inner', '-m', 'fix: nest local branch')
+            nested = git('rev-parse', 'HEAD')
+            with self.assertRaises(ValueError):
+                version.preview_version(base, nested, 'fix: nest local branch', '9', root)
+            git('checkout', 'main')
+            git('reset', '--hard', base)
+            git('merge', '--no-ff', 'outer', '-m',
+                'Merge pull request #9 from outer\n\nfix: nest local branch')
+            with self.assertRaises(ValueError):
+                version.main_version('HEAD', root)
+
     def test_invalid_new_commit_and_missing_baseline_fail_closed(self):
         head = self.commit('unclassified change')
         with self.assertRaises(ValueError):

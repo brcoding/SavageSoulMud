@@ -55,6 +55,14 @@ pub(super) fn status(world: &mut World, actor: Entity) -> Result<(), String> {
     text.push_str(
         "\nVisit the HUB Milestone Console in Foundry Concourse and run deliver when ready.",
     );
+    if (tier as usize) < foundry.tiers.len() {
+        text.push_str(&super::quest::location_block(
+            &foundry.tiers[tier as usize].locations,
+        ));
+    } else {
+        text.push_str(&super::quest::location_block(&foundry.contract.locations));
+    }
+    text.push_str("\nUse quests for step-by-step Foundry goals and directions.");
     say(world, actor, text)
 }
 
@@ -199,14 +207,20 @@ fn complete_tier(
     )?;
     super::persist_delivery(world, actor, &character, &soul, &pack, &removed)?;
     super::apply_delivery(world, actor, character, soul, removed);
-    say(
-        world,
-        actor,
-        format!(
-            "Milestone complete: {}. You gain {} XP and {} credits.\n{}",
-            next.name, next.xp, next.credits, next.unlock_summary
-        ),
-    )
+    let mut text = format!(
+        "Milestone complete: {}. You gain {} XP and {} credits.\n{}",
+        next.name, next.xp, next.credits, next.unlock_summary
+    );
+    let advanced = tier + 1;
+    if (advanced as usize) < foundry.tiers.len() {
+        text.push_str(&format!(
+            "\n{}\nUse quests for your next goals and locations.",
+            super::quest::stage_label(&foundry.tiers[advanced as usize])
+        ));
+    } else {
+        text.push_str("\nQuest complete: Master of the Southfield Foundry!");
+    }
+    say(world, actor, text)
 }
 
 fn complete_contract(
@@ -263,10 +277,17 @@ fn live_state(
 }
 
 fn write_progress(character: &mut Character, tier: u32, contracts: u32) {
-    character.game_state.insert(
-        "foundry".into(),
-        serde_json::json!({"tier": tier, "contracts_completed": contracts}),
-    );
+    let accepted = character
+        .game_state
+        .get("foundry")
+        .and_then(|v| v.get("quest_accepted"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let mut state = serde_json::json!({"tier": tier, "contracts_completed": contracts});
+    if accepted {
+        state["quest_accepted"] = serde_json::json!(true);
+    }
+    character.game_state.insert("foundry".into(), state);
 }
 
 fn add_quest(character: &mut Character, points: u64, name: Option<&str>) -> Result<(), String> {

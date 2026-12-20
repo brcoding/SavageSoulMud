@@ -45,6 +45,9 @@ pub(crate) fn ask(world: &mut World, actor: Entity, arg: &str) -> Result<(), Str
         .get::<GrimName>(npc)
         .ok_or("That person is not here.")?
         .0;
+    if name.eq_ignore_ascii_case("Foreman Rigs") {
+        return crate::foundry::ask_rigs(world, actor, topic);
+    }
     if !name.eq_ignore_ascii_case("tully") {
         reply(world, actor, format!("{name} has no advice about that."));
         return Ok(());

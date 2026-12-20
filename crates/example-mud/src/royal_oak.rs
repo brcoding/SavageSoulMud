@@ -243,7 +243,12 @@ pub(crate) fn activate(world: &mut World, actor: Entity, arg: &str) -> Result<()
         .get("quest_points")
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
-    reply(world,actor,format!("Soulboy\nQuests: {quests}\nQuest points: {points}\nUse score, train, pecs and help for your character record."));
+    let mut text = format!("Soulboy\nQuests: {quests}\nQuest points: {points}\nUse score, train, pecs and help for your character record.");
+    if let Some(note) = crate::foundry::quest_note(world, actor) {
+        text.push('\n');
+        text.push_str(&note);
+    }
+    reply(world, actor, text);
     world.write_message(grim::events::EngineCommand {
         client: actor,
         command: grim::events::Command::SavageSoul {

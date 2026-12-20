@@ -20,7 +20,8 @@ use grim::components::Name as GrimName;
 use grim::plugins::PersistenceConfig;
 use grim::GrimHeadlessPlugins;
 use grim::{
-    compile, Actor, Character, CompiledTrigger, ScriptTriggers, StoredCharacter, TriggerKind,
+    compile, Actor, Character, CompiledTrigger, InRoom, ScriptTriggers, StoredCharacter,
+    TriggerKind,
 };
 use grim::{
     Connection, ConnectionClosed, ConnectionEstablished, ConnectionInput, ConnectionOutput,
@@ -469,6 +470,23 @@ impl Mud {
             *actor = new_actor;
             *ch = new_ch;
         }
+    }
+
+    /// Mark the named player's current room dark so vision_penalty can apply.
+    pub fn darken_player_room(&mut self, name: &str) {
+        let mut q = self
+            .app
+            .world_mut()
+            .query::<(&GrimName, &Character, &InRoom)>();
+        let room = q
+            .iter(self.app.world())
+            .find(|(n, _, _)| n.0 == name)
+            .map(|(_, _, loc)| loc.room)
+            .expect("player room");
+        self.app
+            .world_mut()
+            .entity_mut(room)
+            .insert(grim::RoomDarkness);
     }
 
     /// Replace a mob's script triggers by mob name. Test-only determinism:
