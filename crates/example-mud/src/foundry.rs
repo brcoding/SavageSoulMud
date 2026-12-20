@@ -7,10 +7,13 @@ use grim::{
 };
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
+pub(super) mod cards;
 mod gather;
 mod milestones;
-mod quest;
+pub(super) mod quest;
+pub(super) mod slip;
 mod speech;
+pub(crate) use slip::read_work_slip;
 pub(crate) use speech::on_say;
 
 #[derive(Resource, Default)]
@@ -119,6 +122,30 @@ pub(crate) fn command(
     }
 }
 
+pub(super) fn emit_rigs_say(world: &mut World, rigs: Entity, text: impl Into<String>) {
+    let living = world.get::<Creature>(rigs).is_some()
+        && world.get::<InRoom>(rigs).is_some()
+        && !world
+            .get::<crate::savage_rules::SoulData>(rigs)
+            .is_some_and(|s| s.is_incapacitated());
+    if !living {
+        return;
+    }
+    let Some(channel) = world
+        .get_resource::<grim::ChannelRegistry>()
+        .and_then(|r| r.get("say").cloned())
+    else {
+        return;
+    };
+    world.write_message(grim::ChannelMessage {
+        origin: None,
+        hidden_origin: false,
+        channel,
+        actor: rigs,
+        text: text.into(),
+    });
+}
+
 pub(crate) fn tick(world: &mut World) {
     let mut visits = world.remove_resource::<FoundryVisits>().unwrap_or_default();
     let present: Vec<_> = world
@@ -147,15 +174,9 @@ fn greet_new_hand(world: &mut World, actor: Entity, room: Entity) -> bool {
     {
         return true;
     }
-    let rigs = world
-        .query_filtered::<(&GrimName, &InRoom, &crate::savage_rules::SoulData), With<Creature>>()
-        .iter(world)
-        .any(|(n, loc, s)| {
-            loc.room == room && n.0.eq_ignore_ascii_case("Foreman Rigs") && !s.is_incapacitated()
-        });
-    if !rigs {
+    let Some(rigs_entity) = quest::rigs_entity(world, actor) else {
         return false;
-    }
+    };
     let Some(soul) = world.get::<crate::savage_rules::SoulData>(actor) else {
         return true;
     };
@@ -179,7 +200,12 @@ fn greet_new_hand(world: &mut World, actor: Entity, room: Entity) -> bool {
     let _ = say(
         world,
         actor,
-        "Foreman Rigs wipes grease from his hands and looks you over.\nForeman Rigs says, \"You look steady enough to swing a prybar. Half this floor is dark and I could use some help getting the Powered Bench back online. Talk to me if you are looking for work.\"".into(),
+        "Foreman Rigs wipes grease from his hands and looks you over.".into(),
+    );
+    emit_rigs_say(
+        world,
+        rigs_entity,
+        "You look steady enough to swing a prybar. Half this floor is dark and I could use some help getting the Powered Bench back online. Talk to me if you are looking for work.",
     );
     true
 }
@@ -190,19 +216,6 @@ pub(crate) fn ask_rigs(world: &mut World, actor: Entity, topic: &str) -> Result<
 
 pub(crate) fn quest_note(world: &World, actor: Entity) -> Option<String> {
     quest::foundry_note(world, actor)
-}
-
-pub(super) fn persist_accept(world: &mut World, actor: Entity) -> Result<(), String> {
-    let mut saved = snapshot(world, actor)?;
-    mark_accepted_state(&mut saved.game_state)?;
-    saved.inventory = crate::shop::held(world, actor)
-        .into_iter()
-        .map(|(_, o)| o)
-        .collect();
-    crate::shop::persist(world, &saved)
-        .map_err(|_| "Could not save quest acceptance. Your progress has not changed.")?;
-    world.entity_mut(actor).insert(saved.into_components().2);
-    Ok(())
 }
 
 pub(super) fn mark_accepted_state(

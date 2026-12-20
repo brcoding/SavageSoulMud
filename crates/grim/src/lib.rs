@@ -25,7 +25,7 @@ pub use grim_auth::{
     CharacterCreationDefaults, LoginCredentials, LoginResult, LoginVersion, ReservedNamePrefixes,
     StartingCredits,
 };
-pub use grim_channel::{ChannelMessage, LastWhisperFrom};
+pub use grim_channel::{ChannelMessage, ChannelRegistry, LastWhisperFrom};
 pub use grim_config::{ConfigDef, ConfigRegistry, Scope as ConfigScope};
 pub use grim_object::{CarriedBy, Object, ObjectPlugin};
 pub use grim_scene::{ConnectedAt, IdleConfig, SceneSystems};

@@ -151,6 +151,11 @@ fn look(rest: &str) -> Option<Command> {
                 verb: "inspect".into(),
                 arg: lower,
             }
+        } else if ["work slip", "battered work slip"].contains(&lower.as_str()) {
+            Command::SavageSoul {
+                verb: "read_work_slip".into(),
+                arg: rest.into(),
+            }
         } else if ["note", "dagger note", "paper", "slip"].contains(&lower.as_str()) {
             Command::SavageSoul {
                 verb: "read_note".into(),
