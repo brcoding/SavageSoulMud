@@ -18,6 +18,7 @@ pub(super) struct Catalog {
     pub nodes: BTreeMap<String, Node>,
     pub tiers: Vec<Tier>,
     pub contract: Contract,
+    #[serde(default)]
     pub quest: quest::QuestMeta,
 }
 #[derive(Deserialize, Clone)]
@@ -52,9 +53,13 @@ pub(super) struct Tier {
     pub quest_points: u64,
     pub quest_name: Option<String>,
     pub unlock_summary: String,
+    #[serde(default)]
     pub stage_title: String,
+    #[serde(default)]
     pub summary: String,
+    #[serde(default)]
     pub goals: Vec<quest::StageGoal>,
+    #[serde(default)]
     pub locations: Vec<quest::StageLocation>,
 }
 #[derive(Deserialize, Clone)]
@@ -63,7 +68,9 @@ pub(super) struct Contract {
     pub requirements: BTreeMap<String, usize>,
     pub xp: i64,
     pub credits: u64,
+    #[serde(default)]
     pub summary: String,
+    #[serde(default)]
     pub locations: Vec<quest::StageLocation>,
 }
 
@@ -112,6 +119,35 @@ pub(crate) fn ask_rigs(world: &mut World, actor: Entity, topic: &str) -> Result<
 
 pub(crate) fn quest_note(world: &World, actor: Entity) -> Option<String> {
     quest::foundry_note(world, actor)
+}
+
+pub(super) fn persist_accept(world: &mut World, actor: Entity) -> Result<(), String> {
+    let mut saved = snapshot(world, actor)?;
+    mark_accepted_state(&mut saved.game_state)?;
+    saved.inventory = crate::shop::held(world, actor)
+        .into_iter()
+        .map(|(_, o)| o)
+        .collect();
+    crate::shop::persist(world, &saved)
+        .map_err(|_| "Could not save quest acceptance. Your progress has not changed.")?;
+    world.entity_mut(actor).insert(saved.into_components().2);
+    Ok(())
+}
+
+pub(super) fn mark_accepted_state(
+    state: &mut HashMap<String, serde_json::Value>,
+) -> Result<(), String> {
+    let entry = state
+        .entry("foundry".into())
+        .or_insert_with(|| serde_json::json!({}));
+    let obj = entry
+        .as_object_mut()
+        .ok_or("Your Foundry quest record needs repair.")?;
+    obj.insert("quest_accepted".into(), serde_json::json!(true));
+    obj.entry("tier").or_insert(serde_json::json!(0));
+    obj.entry("contracts_completed")
+        .or_insert(serde_json::json!(0));
+    Ok(())
 }
 
 pub(super) fn say(world: &mut World, actor: Entity, text: String) -> Result<(), String> {
@@ -398,5 +434,36 @@ mod tests {
                 .total_xp,
             rewarded.total_xp
         );
+    }
+
+    #[test]
+    fn pre_pr_foundry_json_deserializes_without_quest_fields() {
+        let json = r#"{
+          "passive_bonus_tool": "auto-extractor-rig",
+          "nodes": {},
+          "tiers": [{
+            "name": "Powered Bench",
+            "requirements": {},
+            "xp": 250,
+            "credits": 300,
+            "quest_points": 5,
+            "quest_name": null,
+            "unlock_summary": "Unlocks Tier 1 recipes."
+          }],
+          "contract": {
+            "name": "Foundry Supply Shipment",
+            "requirements": {},
+            "xp": 150,
+            "credits": 600
+          }
+        }"#;
+        let catalog: Catalog = serde_json::from_str(json).unwrap();
+        assert_eq!(catalog.quest.title, "Rebuild the Southfield Foundry");
+        assert!(catalog.tiers[0].stage_title.is_empty());
+        assert!(catalog.tiers[0].summary.is_empty());
+        assert!(catalog.tiers[0].goals.is_empty());
+        assert!(catalog.tiers[0].locations.is_empty());
+        assert!(catalog.contract.summary.is_empty());
+        assert!(catalog.contract.locations.is_empty());
     }
 }

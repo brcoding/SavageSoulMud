@@ -11,6 +11,16 @@ pub(crate) struct QuestMeta {
     pub giver_location: String,
     pub intro: String,
 }
+impl Default for QuestMeta {
+    fn default() -> Self {
+        Self {
+            title: "Rebuild the Southfield Foundry".into(),
+            giver_location:
+                "Foundry Gate (west of East Southfield) or Foreman Rigs in Foundry Concourse".into(),
+            intro: "Foreman Rigs needs a reliable hand to restore the Southfield Foundry Works across three stages. Gather raw salvage from the yards and quarry, craft parts at the workstations, and deliver each stage at the HUB Milestone Console in Foundry Concourse.".into(),
+        }
+    }
+}
 #[derive(Deserialize, Clone)]
 pub(crate) struct StageGoal {
     pub text: String,
@@ -64,17 +74,10 @@ pub(super) fn read_board(world: &mut World, actor: Entity, arg: &str) -> Result<
 pub(super) fn accept(world: &mut World, actor: Entity, arg: &str) -> Result<(), String> {
     ready(world, actor, "accept")?;
     let key = arg.trim().to_ascii_lowercase();
-    if ![
-        "",
-        "quest",
-        "foundry",
-        "foundry quest",
-        "contract",
-        "job",
-        "board",
-    ]
-    .contains(&key.as_str())
-    {
+    if !matches!(
+        key.as_str(),
+        "" | "quest" | "foundry" | "foundry quest" | "contract" | "job" | "board"
+    ) {
         return Err("Use accept, accept quest, or accept foundry.".into());
     }
     if !at_giver(world, actor) {
@@ -85,10 +88,13 @@ pub(super) fn accept(world: &mut World, actor: Entity, arg: &str) -> Result<(), 
     if accepted || tier as usize >= foundry.tiers.len() {
         return status(world, actor, "");
     }
-    persist_accept(world, actor)?;
-    let mut text = format!("Quest accepted: {}.\n", foundry.quest.title);
-    text.push_str(&stage_card(world, actor, &foundry, 0, true)?);
-    say(world, actor, text)
+    let card = stage_card(world, actor, &foundry, tier, true)?;
+    super::persist_accept(world, actor)?;
+    say(
+        world,
+        actor,
+        format!("Quest accepted: {}.\n{card}", foundry.quest.title),
+    )
 }
 
 pub(super) fn status(world: &mut World, actor: Entity, arg: &str) -> Result<(), String> {
@@ -102,7 +108,8 @@ pub(super) fn status(world: &mut World, actor: Entity, arg: &str) -> Result<(), 
         let stage = &foundry.tiers[tier as usize];
         text.push_str(&format!(
             "\nActive Quest: {}, {}\n",
-            foundry.quest.title, stage.stage_title
+            foundry.quest.title,
+            stage_label(stage)
         ));
         text.push_str(&stage_card(world, actor, &foundry, tier, true)?);
     } else if (tier as usize) < foundry.tiers.len() {
@@ -133,7 +140,10 @@ pub(super) fn ask_rigs(world: &mut World, actor: Entity, _topic: &str) -> Result
         ));
         text.push_str(&contract_card(world, actor, &foundry)?);
     } else {
-        text.push_str(&format!("\"{}\"\n", foundry.tiers[tier as usize].summary));
+        let summary = &foundry.tiers[tier as usize].summary;
+        if !summary.is_empty() {
+            text.push_str(&format!("\"{summary}\"\n"));
+        }
         text.push_str(&stage_card(
             world,
             actor,
@@ -151,6 +161,9 @@ pub(super) fn ask_rigs(world: &mut World, actor: Entity, _topic: &str) -> Result
 }
 
 pub(super) fn location_block(locations: &[StageLocation]) -> String {
+    if locations.is_empty() {
+        return String::new();
+    }
     let mut text = String::from("\nLocations:");
     for loc in locations {
         text.push_str(&format!(
@@ -161,47 +174,24 @@ pub(super) fn location_block(locations: &[StageLocation]) -> String {
     text
 }
 
+pub(super) fn stage_label(stage: &Tier) -> &str {
+    if stage.stage_title.is_empty() {
+        &stage.name
+    } else {
+        &stage.stage_title
+    }
+}
+
 pub(super) fn foundry_note(world: &World, actor: Entity) -> Option<String> {
     let (tier, _, accepted) = progress(world, actor);
-    if !accepted || tier >= 3 {
+    let foundry = load(world).ok()?;
+    if !(accepted || tier > 0) || tier as usize >= foundry.tiers.len() {
         return None;
     }
-    let title = load(world)
-        .ok()?
-        .tiers
-        .get(tier as usize)?
-        .stage_title
-        .clone();
+    let title = stage_label(foundry.tiers.get(tier as usize)?);
     Some(format!(
         "Active Foundry quest: {title}. Use quests for goals and locations."
     ))
-}
-
-fn persist_accept(world: &mut World, actor: Entity) -> Result<(), String> {
-    let mut saved = snapshot(world, actor)?;
-    mark_accepted_state(&mut saved.game_state)?;
-    saved.inventory = crate::shop::held(world, actor)
-        .into_iter()
-        .map(|(_, o)| o)
-        .collect();
-    crate::shop::persist(world, &saved)
-        .map_err(|_| "Could not save quest acceptance. Your progress has not changed.")?;
-    world.entity_mut(actor).insert(saved.into_components().2);
-    Ok(())
-}
-
-fn mark_accepted_state(state: &mut HashMap<String, serde_json::Value>) -> Result<(), String> {
-    let entry = state
-        .entry("foundry".into())
-        .or_insert_with(|| serde_json::json!({}));
-    let obj = entry
-        .as_object_mut()
-        .ok_or("Your Foundry quest record needs repair.")?;
-    obj.insert("quest_accepted".into(), serde_json::json!(true));
-    obj.entry("tier").or_insert(serde_json::json!(0));
-    obj.entry("contracts_completed")
-        .or_insert(serde_json::json!(0));
-    Ok(())
 }
 
 fn live_card(
@@ -213,10 +203,11 @@ fn live_card(
     if (tier as usize) < foundry.tiers.len() {
         stage_card(world, actor, foundry, tier, true)
     } else {
-        let mut text = format!(
-            "Repeatable Contract: {}\n{}",
-            foundry.contract.name, foundry.contract.summary
-        );
+        let mut text = format!("Repeatable Contract: {}", foundry.contract.name);
+        if !foundry.contract.summary.is_empty() {
+            text.push('\n');
+            text.push_str(&foundry.contract.summary);
+        }
         text.push_str(&contract_card(world, actor, foundry)?);
         Ok(text)
     }
@@ -236,11 +227,17 @@ fn stage_card(
     let catalog = crate::crafting::load(world)?;
     let pack = crate::shop::held(world, actor);
     let (weapon, armor) = equipped_names(world, actor);
-    let mut text = format!("{}\n{}", stage.stage_title, stage.summary);
+    let mut text = stage_label(stage).to_string();
+    if !stage.summary.is_empty() {
+        text.push('\n');
+        text.push_str(&stage.summary);
+    }
     for goal in &stage.goals {
         text.push('\n');
         text.push_str(&goal_line(&catalog, &pack, &weapon, &armor, goal, live));
-        text.push_str(&format!("\n  {}", goal.location));
+        if !goal.location.is_empty() {
+            text.push_str(&format!("\n  {}", goal.location));
+        }
     }
     text.push_str(&location_block(&stage.locations));
     text.push_str(&format!(
@@ -254,7 +251,11 @@ fn contract_card(world: &mut World, actor: Entity, foundry: &Catalog) -> Result<
     let catalog = crate::crafting::load(world)?;
     let pack = crate::shop::held(world, actor);
     let (weapon, armor) = equipped_names(world, actor);
-    let mut text = format!("\n{}", foundry.contract.summary);
+    let mut text = String::new();
+    if !foundry.contract.summary.is_empty() {
+        text.push('\n');
+        text.push_str(&foundry.contract.summary);
+    }
     for (id, need) in &foundry.contract.requirements {
         let have = count_item(&catalog, &pack, &weapon, &armor, id, true);
         text.push_str(&format!(
@@ -418,7 +419,7 @@ mod tests {
             "foundry".into(),
             serde_json::json!({"tier": 1, "contracts_completed": 2}),
         );
-        mark_accepted_state(&mut character.game_state).unwrap();
+        super::super::mark_accepted_state(&mut character.game_state).unwrap();
         assert_eq!(character.game_state["foundry"]["quest_accepted"], true);
         assert_eq!(character.game_state["foundry"]["tier"], 1);
         assert_eq!(character.game_state["foundry"]["contracts_completed"], 2);
@@ -429,8 +430,120 @@ mod tests {
         let mut state = HashMap::new();
         state.insert("foundry".into(), serde_json::json!("broken"));
         assert_eq!(
-            mark_accepted_state(&mut state).unwrap_err(),
+            super::super::mark_accepted_state(&mut state).unwrap_err(),
             "Your Foundry quest record needs repair."
         );
+    }
+
+    #[test]
+    fn location_block_omits_header_when_empty() {
+        assert_eq!(location_block(&[]), "");
+        assert!(location_block(&[StageLocation {
+            place: "Yard".into(),
+            directions: "north".into(),
+            details: "Scrap.".into(),
+        }])
+        .contains("Locations:"));
+    }
+
+    #[test]
+    fn stage_label_falls_back_to_tier_name() {
+        let named = Tier {
+            name: "Powered Bench".into(),
+            requirements: Default::default(),
+            xp: 1,
+            credits: 1,
+            quest_points: 1,
+            quest_name: None,
+            unlock_summary: String::new(),
+            stage_title: String::new(),
+            summary: String::new(),
+            goals: Vec::new(),
+            locations: Vec::new(),
+        };
+        assert_eq!(stage_label(&named), "Powered Bench");
+    }
+
+    #[test]
+    fn accept_does_not_persist_when_crafting_json_fails() {
+        let dir = std::env::temp_dir().join(format!(
+            "foundry-accept-{}-{}",
+            std::process::id(),
+            grim::GrimId::new()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("areas")).unwrap();
+        std::fs::create_dir_all(dir.join("savage-soul")).unwrap();
+        std::fs::write(
+            dir.join("savage-soul/foundry.json"),
+            r#"{
+              "passive_bonus_tool": "auto-extractor-rig",
+              "nodes": {},
+              "tiers": [{
+                "name": "Powered Bench",
+                "requirements": {},
+                "xp": 1,
+                "credits": 1,
+                "quest_points": 1,
+                "quest_name": null,
+                "unlock_summary": "Unlocks recipes."
+              }],
+              "contract": {
+                "name": "Foundry Supply Shipment",
+                "requirements": {},
+                "xp": 1,
+                "credits": 1
+              }
+            }"#,
+        )
+        .unwrap();
+        std::fs::write(dir.join("savage-soul/crafting.json"), "{not json").unwrap();
+
+        let mut world = World::new();
+        world.init_resource::<Messages<grim::events::InfoMessage>>();
+        world.insert_resource(crate::seed::AreaBlueprintDir(dir.join("areas")));
+        world.insert_resource(grim::plugins::PersistenceConfig { dir: dir.clone() });
+        let room = world.spawn_empty().id();
+        world.spawn((Keywords(vec!["foundry:board".into()]), InRoom { room }));
+        let actor = world
+            .spawn((
+                GrimName("Failer".into()),
+                Actor {
+                    race: "human".into(),
+                    level: 1,
+                    gender: grim::Gender::Neutral,
+                },
+                Character {
+                    credits: 0,
+                    id: grim::GrimId::new(),
+                    account_id: grim::GrimId::new(),
+                    created_at: chrono::Utc::now(),
+                    last_room: None,
+                    roles: Vec::new(),
+                    class: String::new(),
+                    title: None,
+                    restrings: HashMap::new(),
+                    config: HashMap::new(),
+                    game_state: HashMap::new(),
+                },
+                crate::savage_rules::SoulData::default(),
+                InRoom { room },
+            ))
+            .id();
+
+        let err = accept(&mut world, actor, "").unwrap_err();
+        assert!(
+            err.contains("crafting catalog") || err.contains("Crafting recipes"),
+            "{err}"
+        );
+        let live = world.get::<Character>(actor).unwrap();
+        assert!(live
+            .game_state
+            .get("foundry")
+            .and_then(|v| v.get("quest_accepted"))
+            .is_none());
+        let saved = dir.join("characters").join("Failer.json");
+        assert!(!saved.exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

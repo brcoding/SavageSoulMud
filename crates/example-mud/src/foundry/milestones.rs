@@ -215,7 +215,7 @@ fn complete_tier(
     if (advanced as usize) < foundry.tiers.len() {
         text.push_str(&format!(
             "\n{}\nUse quests for your next goals and locations.",
-            foundry.tiers[advanced as usize].stage_title
+            super::quest::stage_label(&foundry.tiers[advanced as usize])
         ));
     } else {
         text.push_str("\nQuest complete: Master of the Southfield Foundry!");

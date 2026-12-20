@@ -833,6 +833,38 @@ fn activate_soulboy_mentions_foundry_stage() {
 }
 
 #[test]
+fn progressed_tier_one_without_accept_shows_stage_two() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "tier1@example.com", "Tierone");
+    mud.send(s, "east")
+        .assert_contains("Sue gives you a Soulboy");
+    let s = relog_edit(&mut mud, s, "tier1@example.com", "Tierone", |c| {
+        c.game_state.insert(
+            "foundry".into(),
+            serde_json::json!({"tier": 1, "contracts_completed": 0}),
+        );
+    });
+    mud.send(s, "activate soulboy")
+        .assert_contains("Active Foundry quest: Stage 2 of 3: Automated Assembly")
+        .assert_contains("Use quests for goals and locations.");
+    mud.send(s, "goto foundry-works:foundry-gate")
+        .assert_contains("Foundry Gate");
+    let accepted = mud.send(s, "accept");
+    accepted
+        .assert_contains("Quest accepted: Rebuild the Southfield Foundry.")
+        .assert_contains("Stage 2 of 3: Automated Assembly")
+        .assert_excludes("Stage 1 of 3: Powered Bench");
+    assert_eq!(
+        mud.saved_character("Tierone").game_state["foundry"]["quest_accepted"],
+        true
+    );
+    assert_eq!(
+        mud.saved_character("Tierone").game_state["foundry"]["tier"],
+        1
+    );
+}
+
+#[test]
 fn help_quests_opens_the_quests_guide() {
     let mut mud = Mud::with_savage_soul();
     let s = login(&mut mud, "helpq@example.com", "Helpq");
