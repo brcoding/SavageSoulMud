@@ -28,6 +28,7 @@ pub mod population;
 mod preferences;
 
 mod crafting;
+mod foundry;
 
 mod morlock;
 

@@ -473,14 +473,14 @@ mod tests {
 
         // Two areas: Haven (14 rooms) plus Whisperwood (4 rooms).
         let areas = app.world_mut().query::<&Area>().iter(app.world()).count();
-        assert_eq!(areas, 12);
+        assert_eq!(areas, 13);
         let rooms: Vec<String> = app
             .world_mut()
             .query::<&Room>()
             .iter(app.world())
             .map(|r| r.friendly_id.clone())
             .collect();
-        assert_eq!(rooms.len(), 945);
+        assert_eq!(rooms.len(), 958);
         assert!(rooms.contains(&"tavern".to_string()));
         assert!(rooms.contains(&"bear-cavern".to_string()));
 
@@ -515,7 +515,7 @@ mod tests {
             .query::<&Creature>()
             .iter(app.world())
             .count();
-        assert_eq!(creatures, 160);
+        assert_eq!(creatures, 170);
 
         // Grimmok spawned with both greeting triggers compiled.
         let mut scripted = app.world_mut().query::<(&GrimName, &ScriptTriggers)>();

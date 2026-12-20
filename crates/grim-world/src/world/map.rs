@@ -5,17 +5,20 @@
 //! (`grim-actor`) and the look minimap (`grim-scene`) share this function with
 //! different [`MapConfig`]s.
 //!
-//! Geometry: room `(gx, gy)` → cell `(cx + gx * 3, cy + gy * 2)` with `center`
-//! at canvas middle `(width / 2, height / 2)`. `E`/`W` gaps are `--`, `N`/`S`
-//! gaps `|`; `Up` marks `,` at `(x - 1, y - 1)`, `Down` marks `'` at
-//! `(x + 1, y + 1)`. Layout is a BFS in fixed `Cardinal` order
-//! (N, E, S, W, Up, Down, NE, NW, SE, SW) — never `HashMap` iteration — so repeated calls
-//! render byte-identical canvases; the first path to claim a cell wins and
-//! rooms past `±range` are neither placed nor traversed. Draw order is rooms,
-//! then connectors (gap cells for every exit link, so an off-canvas neighbour
-//! still leaves a visible stub), then up/down markers onto empty cells;
-//! everything clips to the canvas. Returned rows keep leading spaces and are
-//! trimmed of trailing spaces.
+//! Geometry: room `(gx, gy)` maps to cell `(cx + gx * 3, cy + gy * 2)` with
+//! `center` at canvas middle `(width / 2, height / 2)`. `E`/`W` gaps are `--`,
+//! `N`/`S` gaps `|`. `Up` prefers `,` at `(x + 1, y - 1)`, `Down` prefers `'`
+//! at `(x - 1, y + 1)`. If that cell is taken, the marker tries a short
+//! preferred list, then a wider nearby empty cell. Layout is a BFS in fixed
+//! `Cardinal` order (N, E, S, W, Up, Down, NE, NW, SE, SW), never `HashMap`
+//! iteration, so repeated calls render byte-identical canvases. The first
+//! path to claim a cell wins and rooms past `±range` are neither placed nor
+//! traversed. Draw order is rooms, then every connector, then up/down markers
+//! onto empty cells. Connectors include gap cells for every exit link, so an
+//! off-canvas neighbour still leaves a visible stub. Rooms and links are
+//! drawn in sorted grid order so unchanged topology always paints the same
+//! canvas. Everything clips to the canvas. Returned rows keep leading spaces
+//! and are trimmed of trailing spaces.
 //! Diagonals move one grid cell along each axis and draw two `/` or `\` gap glyphs.
 //! Conflicting links which would point at a different room are omitted. Incoming
 //! one-way connections to center never imply a return exit the actor cannot use.
@@ -86,18 +89,59 @@ fn delta(dir: Cardinal) -> (i32, i32) {
     }
 }
 
-/// Write `glyph` at `(x, y)` unless out of bounds or the cell is taken —
-/// rooms land first on blank canvas, so connectors and markers can never
-/// overwrite one (several gap/marker geometries provably cannot collide with
-/// a room cell at all; the guard is belt-and-braces).
-fn put(canvas: &mut [Vec<char>], x: i32, y: i32, glyph: char) {
+/// Write `glyph` at `(x, y)` unless out of bounds or the cell is taken.
+/// Rooms land first on blank canvas, so connectors and markers can never
+/// overwrite one. Several gap and marker geometries cannot collide with a
+/// room cell at all. The guard is belt and braces.
+fn put(canvas: &mut [Vec<char>], x: i32, y: i32, glyph: char) -> bool {
     if x < 0 || y < 0 {
-        return;
+        return false;
     }
     let (x, y) = (x as usize, y as usize);
     if y < canvas.len() && x < canvas[y].len() && canvas[y][x] == ' ' {
         canvas[y][x] = glyph;
+        true
+    } else {
+        false
     }
+}
+
+/// Place a vertical marker on the first empty nearby cell.
+fn put_marker(canvas: &mut [Vec<char>], x: i32, y: i32, glyph: char, offsets: &[(i32, i32)]) {
+    // Skip markers whose room sits off the canvas. Fallback must not paint one.
+    if x < 0 || y < 0 {
+        return;
+    }
+    let Some(row) = canvas.first() else {
+        return;
+    };
+    if y as usize >= canvas.len() || x as usize >= row.len() {
+        return;
+    }
+    for &(dx, dy) in offsets {
+        if put(canvas, x + dx, y + dy, glyph) {
+            return;
+        }
+    }
+    // Preferred cells can all be taken by connectors. Search a wider ring.
+    for radius in 1i32..=3 {
+        for dy in -radius..=radius {
+            for dx in -radius..=radius {
+                if dx.abs() != radius && dy.abs() != radius {
+                    continue;
+                }
+                if put(canvas, x + dx, y + dy, glyph) {
+                    return;
+                }
+            }
+        }
+    }
+}
+
+fn ordered_rooms(placed: &HashMap<Entity, (i32, i32)>) -> Vec<(Entity, (i32, i32))> {
+    let mut rooms: Vec<_> = placed.iter().map(|(room, pos)| (*room, *pos)).collect();
+    rooms.sort_unstable_by_key(|(room, (gx, gy))| (*gy, *gx, room.to_bits()));
+    rooms
 }
 
 struct MapLayout {
@@ -162,92 +206,151 @@ fn place_rooms(
 /// renders as a lone `@`. Glyphs carry transport-independent `{`-family colour
 /// markup (`@` `{R`, `o` `{g`, links `{w`, up `,` `{Y`, down `'` `{y`), each
 /// reset with `{x` so colour never bleeds into neighbouring text. The `@`
-/// glyph is escaped (`@@`) — a bare `@` is a markup introducer.
+/// glyph is escaped (`@@`) because a bare `@` is a markup introducer.
 pub fn render_map(
     center: Entity,
     exits: &HashMap<Entity, HashMap<Cardinal, Entity>>,
     cfg: &MapConfig,
 ) -> Vec<String> {
-    let MapLayout { placed, cells } = place_rooms(center, exits, cfg);
-
-    // ── Draw ──
+    let layout = place_rooms(center, exits, cfg);
+    let rooms = ordered_rooms(&layout.placed);
     let cx = cfg.width as i32 / 2;
     let cy = cfg.height as i32 / 2;
     let mut canvas = vec![vec![' '; cfg.width]; cfg.height];
-    for (room, (gx, gy)) in &placed {
+    for (room, (gx, gy)) in &rooms {
         let glyph = if *room == center { '@' } else { '#' };
         put(&mut canvas, cx + gx * 3, cy + gy * 2, glyph);
     }
-    for (room, (gx, gy)) in &placed {
-        let links = match exits.get(room) {
-            Some(links) => links,
-            None => continue,
-        };
-        // Only draw links toward their actual target. A conflicting loop can
-        // place that target elsewhere, or put an unrelated room in this cell.
-        // Incoming one-way links must not suggest a usable exit from `center`.
-        let visible: HashMap<_, _> = links
-            .iter()
-            .filter(|(dir, target)| {
-                if matches!(dir, Cardinal::Up | Cardinal::Down) {
-                    return true;
-                }
-                let (dx, dy) = delta(**dir);
-                let expected = (gx + dx, gy + dy);
-                if placed
-                    .get(*target)
-                    .is_some_and(|position| *position != expected)
-                {
-                    return false;
-                }
-                if cells
-                    .get(&expected)
-                    .is_some_and(|occupant| occupant != *target)
-                {
-                    return false;
-                }
-                if expected == (0, 0) && *room != center {
-                    return exits.get(&center).and_then(|out| out.get(&dir.opposite()))
-                        == Some(room);
-                }
-                true
-            })
-            .map(|(dir, target)| (*dir, *target))
-            .collect();
-        let links = &visible;
-        let (x, y) = (cx + gx * 3, cy + gy * 2);
-        if links.contains_key(&Cardinal::North) {
-            put(&mut canvas, x, y - 1, '|');
-        }
-        if links.contains_key(&Cardinal::South) {
-            put(&mut canvas, x, y + 1, '|');
-        }
-        if links.contains_key(&Cardinal::East) {
-            put(&mut canvas, x + 1, y, '-');
-            put(&mut canvas, x + 2, y, '-');
-        }
-        if links.contains_key(&Cardinal::West) {
-            put(&mut canvas, x - 1, y, '-');
-            put(&mut canvas, x - 2, y, '-');
-        }
-        for (dir, dx, dy, glyph) in [
-            (Cardinal::Northeast, 1, -1, '/'),
-            (Cardinal::Northwest, -1, -1, '\\'),
-            (Cardinal::Southeast, 1, 1, '\\'),
-            (Cardinal::Southwest, -1, 1, '/'),
-        ] {
-            if links.contains_key(&dir) {
-                put(&mut canvas, x + dx, y + dy, glyph);
-                put(&mut canvas, x + 2 * dx, y + dy, glyph);
+    for (room, (gx, gy)) in &rooms {
+        draw_links(&mut canvas, center, exits, &layout, *room, *gx, *gy, cx, cy);
+    }
+    for (room, (gx, gy)) in &rooms {
+        draw_markers(&mut canvas, center, exits, &layout, *room, *gx, *gy, cx, cy);
+    }
+    paint(canvas)
+}
+
+fn visible_links(
+    center: Entity,
+    exits: &HashMap<Entity, HashMap<Cardinal, Entity>>,
+    layout: &MapLayout,
+    room: Entity,
+    gx: i32,
+    gy: i32,
+) -> HashMap<Cardinal, Entity> {
+    let Some(links) = exits.get(&room) else {
+        return HashMap::new();
+    };
+    // Only draw links toward their actual target. A conflicting loop can
+    // place that target elsewhere, or put an unrelated room in this cell.
+    // Incoming one-way links must not suggest a usable exit from `center`.
+    links
+        .iter()
+        .filter(|(dir, target)| {
+            if matches!(dir, Cardinal::Up | Cardinal::Down) {
+                return true;
             }
-        }
-        if links.contains_key(&Cardinal::Up) {
-            put(&mut canvas, x - 1, y - 1, ',');
-        }
-        if links.contains_key(&Cardinal::Down) {
-            put(&mut canvas, x + 1, y + 1, '\'');
+            let (dx, dy) = delta(**dir);
+            let expected = (gx + dx, gy + dy);
+            if layout
+                .placed
+                .get(*target)
+                .is_some_and(|position| *position != expected)
+            {
+                return false;
+            }
+            if layout
+                .cells
+                .get(&expected)
+                .is_some_and(|occupant| occupant != *target)
+            {
+                return false;
+            }
+            if expected == (0, 0) && room != center {
+                return exits.get(&center).and_then(|out| out.get(&dir.opposite())) == Some(&room);
+            }
+            true
+        })
+        .map(|(dir, target)| (*dir, *target))
+        .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_links(
+    canvas: &mut [Vec<char>],
+    center: Entity,
+    exits: &HashMap<Entity, HashMap<Cardinal, Entity>>,
+    layout: &MapLayout,
+    room: Entity,
+    gx: i32,
+    gy: i32,
+    cx: i32,
+    cy: i32,
+) {
+    let links = visible_links(center, exits, layout, room, gx, gy);
+    let (x, y) = (cx + gx * 3, cy + gy * 2);
+    if links.contains_key(&Cardinal::North) {
+        put(canvas, x, y - 1, '|');
+    }
+    if links.contains_key(&Cardinal::South) {
+        put(canvas, x, y + 1, '|');
+    }
+    if links.contains_key(&Cardinal::East) {
+        put(canvas, x + 1, y, '-');
+        put(canvas, x + 2, y, '-');
+    }
+    if links.contains_key(&Cardinal::West) {
+        put(canvas, x - 1, y, '-');
+        put(canvas, x - 2, y, '-');
+    }
+    for (dir, dx, dy, glyph) in [
+        (Cardinal::Northeast, 1, -1, '/'),
+        (Cardinal::Northwest, -1, -1, '\\'),
+        (Cardinal::Southeast, 1, 1, '\\'),
+        (Cardinal::Southwest, -1, 1, '/'),
+    ] {
+        if links.contains_key(&dir) {
+            put(canvas, x + dx, y + dy, glyph);
+            put(canvas, x + 2 * dx, y + dy, glyph);
         }
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_markers(
+    canvas: &mut [Vec<char>],
+    center: Entity,
+    exits: &HashMap<Entity, HashMap<Cardinal, Entity>>,
+    layout: &MapLayout,
+    room: Entity,
+    gx: i32,
+    gy: i32,
+    cx: i32,
+    cy: i32,
+) {
+    let links = visible_links(center, exits, layout, room, gx, gy);
+    let (x, y) = (cx + gx * 3, cy + gy * 2);
+    if links.contains_key(&Cardinal::Up) {
+        put_marker(
+            canvas,
+            x,
+            y,
+            ',',
+            &[(1, -1), (2, -1), (1, -2), (0, -1), (2, -2), (-1, -1)],
+        );
+    }
+    if links.contains_key(&Cardinal::Down) {
+        put_marker(
+            canvas,
+            x,
+            y,
+            '\'',
+            &[(-1, 1), (-2, 1), (-1, 2), (0, 1), (-2, 2), (1, 1)],
+        );
+    }
+}
+
+fn paint(canvas: Vec<Vec<char>>) -> Vec<String> {
     canvas
         .into_iter()
         .map(|row| {
@@ -281,6 +384,8 @@ mod tests {
     const VL: &str = "{w|{x";
     const UP: &str = "{Y,{x";
     const DN: &str = "{y'{x";
+    const NE: &str = "{w/{x";
+    const NW: &str = "{w\\{x";
 
     fn e(n: u64) -> Entity {
         Entity::from_bits(n)
@@ -378,9 +483,9 @@ mod tests {
         link(&mut exits, center, Cardinal::Up, e(3));
         link(&mut exits, center, Cardinal::Down, e(4));
         let rows = render_map(center, &exits, &MapConfig::MAP);
-        // `,` sits up-one/left-one beside the north `|`; `'` down-one/right-one.
-        assert_eq!(rows[9], format!("{:39}{UP}{VL}", ""));
-        assert_eq!(rows[11], format!("{:41}{DN}", ""));
+        // `,` sits up-one/right-one beside the north `|`; `'` down-one/left-one.
+        assert_eq!(rows[9], format!("{:40}{VL}{UP}", ""));
+        assert_eq!(rows[11], format!("{:39}{DN}", ""));
         // Up/down targets share the room's cell, so they never place.
         assert_eq!(rows.iter().filter(|r| r.contains('o')).count(), 1);
     }
@@ -444,6 +549,20 @@ mod tests {
     }
 
     #[test]
+    fn off_canvas_room_draws_no_vertical_marker() {
+        let mut exits = HashMap::new();
+        link(&mut exits, e(1), Cardinal::East, e(2));
+        link(&mut exits, e(2), Cardinal::East, e(3));
+        link(&mut exits, e(3), Cardinal::Up, e(4));
+        link(&mut exits, e(3), Cardinal::Down, e(5));
+        let rows = render_map(e(1), &exits, &MapConfig::MINIMAP);
+        let text = rows.join("\n");
+        assert!(!text.contains(UP), "{text}");
+        assert!(!text.contains(DN), "{text}");
+        assert_eq!(rows[3], format!("    {ME}{HL}{HL}{RM}{HL}"));
+    }
+
+    #[test]
     fn repeated_calls_are_byte_identical() {
         let center = e(1);
         let mut exits = HashMap::new();
@@ -466,7 +585,7 @@ mod tests {
         let rows = render_map(center, &exits, &MapConfig::MAP);
         assert_eq!(rows[10], format!("{:40}{ME}{HL}{HL}{RM}", ""));
         assert_eq!(rows[8], format!("{:43}{RM}", ""));
-        assert_eq!(rows[9], format!("{:39}{UP}   {VL}", ""));
+        assert_eq!(rows[9], format!("{:41}{UP} {VL}", ""));
     }
     #[test]
     fn minimap_canvas_renders_neighbors() {
@@ -480,6 +599,80 @@ mod tests {
         assert_eq!(rows[3], format!("    {ME}{HL}{HL}{RM}"));
         assert_eq!(rows[2], format!("    {VL}"));
         assert_eq!(rows[1], format!("    {RM}"));
+    }
+
+    #[test]
+    fn northeast_and_up_keep_the_up_marker() {
+        let mut exits = HashMap::new();
+        link(&mut exits, e(1), Cardinal::Northeast, e(2));
+        link(&mut exits, e(2), Cardinal::Southwest, e(1));
+        link(&mut exits, e(1), Cardinal::Up, e(3));
+        let rows = render_map(e(1), &exits, &MapConfig::MAP);
+        assert_eq!(rows[8], format!("{:41}{UP} {RM}", ""));
+        assert_eq!(rows[9], format!("{:41}{NE}{NE}", ""));
+        assert_eq!(rows[10], format!("{:40}{ME}", ""));
+        assert_eq!(rows, render_map(e(1), &exits, &MapConfig::MAP));
+    }
+
+    #[test]
+    fn southwest_and_down_keep_the_down_marker() {
+        let mut exits = HashMap::new();
+        link(&mut exits, e(1), Cardinal::Southwest, e(2));
+        link(&mut exits, e(2), Cardinal::Northeast, e(1));
+        link(&mut exits, e(1), Cardinal::Down, e(3));
+        let rows = render_map(e(1), &exits, &MapConfig::MAP);
+        assert_eq!(rows[10], format!("{:40}{ME}", ""));
+        assert_eq!(rows[11], format!("{:38}{NE}{NE}", ""));
+        assert_eq!(rows[12], format!("{:37}{RM} {DN}", ""));
+        assert_eq!(rows, render_map(e(1), &exits, &MapConfig::MAP));
+    }
+
+    #[test]
+    fn repeated_identical_renders_stay_stable() {
+        let mut exits = HashMap::new();
+        link(&mut exits, e(1), Cardinal::Northeast, e(2));
+        link(&mut exits, e(1), Cardinal::Southwest, e(3));
+        link(&mut exits, e(1), Cardinal::Up, e(4));
+        link(&mut exits, e(1), Cardinal::Down, e(5));
+        link(&mut exits, e(2), Cardinal::South, e(6));
+        link(&mut exits, e(3), Cardinal::North, e(7));
+        let first = render_map(e(1), &exits, &MapConfig::MAP);
+        let second = render_map(e(1), &exits, &MapConfig::MAP);
+        assert_eq!(first, second);
+        assert_eq!(first[8], format!("{:41}{UP} {RM}", ""));
+        assert_eq!(first[9], format!("{:41}{NE}{NE}{VL}", ""));
+        assert_eq!(first[10], format!("{:37}{RM}  {ME}  {RM}", ""));
+        assert_eq!(first[11], format!("{:37}{VL}{NE}{NE}", ""));
+        assert_eq!(first[12], format!("{:37}{RM} {DN}", ""));
+    }
+
+    #[test]
+    fn south_west_link_keeps_both_dashes_and_the_down_marker() {
+        let mut exits = HashMap::new();
+        link(&mut exits, e(1), Cardinal::Southwest, e(2));
+        link(&mut exits, e(1), Cardinal::South, e(3));
+        link(&mut exits, e(1), Cardinal::Down, e(4));
+        link(&mut exits, e(3), Cardinal::West, e(2));
+        let rows = render_map(e(1), &exits, &MapConfig::MAP);
+        assert_eq!(rows[11], format!("{:38}{NE}{NE}{VL}{DN}", ""));
+        assert_eq!(rows[12], format!("{:37}{RM}{HL}{HL}{RM}", ""));
+        assert_eq!(rows, render_map(e(1), &exits, &MapConfig::MAP));
+    }
+
+    #[test]
+    fn north_east_west_links_keep_the_up_marker() {
+        let mut exits = HashMap::new();
+        link(&mut exits, e(1), Cardinal::North, e(2));
+        link(&mut exits, e(1), Cardinal::Northeast, e(3));
+        link(&mut exits, e(1), Cardinal::Northwest, e(4));
+        link(&mut exits, e(1), Cardinal::Up, e(5));
+        link(&mut exits, e(2), Cardinal::East, e(3));
+        link(&mut exits, e(2), Cardinal::West, e(4));
+        let rows = render_map(e(1), &exits, &MapConfig::MAP);
+        assert_eq!(rows[8], format!("{:37}{RM}{HL}{HL}{RM}{HL}{HL}{RM}", ""));
+        assert_eq!(rows[9], format!("{:38}{NW}{NW}{VL}{NE}{NE}", ""));
+        assert_eq!(rows[10], format!("{:39}{UP}{ME}", ""));
+        assert_eq!(rows, render_map(e(1), &exits, &MapConfig::MAP));
     }
 
     #[test]

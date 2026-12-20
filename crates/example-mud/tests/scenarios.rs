@@ -885,7 +885,7 @@ fn map_centers_self_repeats_stably_and_recenters_on_move() {
     // down exit stays hidden, so no `'` marker appears for it).
     assert_eq!(
         rows[9],
-        "                                       {Y,{x{w|{x              {w|{x"
+        "                                        {w|{x{Y,{x             {w|{x"
     );
     assert_eq!(
         rows[8],
@@ -911,7 +911,7 @@ fn map_centers_self_repeats_stably_and_recenters_on_move() {
     // up-link still draws its `,` marker on this row.
     assert_eq!(
         rows[11],
-        "                                       {Y,{x{w|{x              {w|{x"
+        "                                        {w|{x{Y,{x             {w|{x"
     );
     assert_eq!(
         rows[12],

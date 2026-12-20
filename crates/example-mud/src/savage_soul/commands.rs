@@ -311,6 +311,8 @@ fn dispatch_immediate(
         "craft" | "reduce" | "recipes" | "reductions" | "resources" => {
             return (crate::crafting::command(world, actor, verb, arg)).map(|_| true)
         }
+        "gather" | "mine" | "chop" | "salvage" | "forage" | "workshop" | "milestones"
+        | "deliver" => return (crate::foundry::command(world, actor, verb, arg)).map(|_| true),
         "spawns" => {
             let text = crate::population::status(world, actor, arg)?;
             reply(world, actor, text);

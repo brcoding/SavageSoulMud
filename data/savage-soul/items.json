@@ -2169,5 +2169,193 @@
     "sharp_armor_bonus": 0,
     "armor_coverage": 0,
     "min_size": 2
+  },
+  {
+    "name": "salvage prybar",
+    "keywords": [
+      "prybar",
+      "salvage prybar",
+      "salvage",
+      "weapon",
+      "craft:salvage-prybar"
+    ],
+    "price": 15,
+    "sell_price": 7,
+    "weight_kg": 1.0,
+    "kind": "weapon",
+    "damage_modifier": 0,
+    "attack_bonus": 0,
+    "sharp": false,
+    "armor_bonus": 0,
+    "sharp_armor_bonus": 0,
+    "armor_coverage": 0,
+    "min_size": 2
+  },
+  {
+    "name": "scrap hatchet",
+    "keywords": [
+      "hatchet",
+      "scrap hatchet",
+      "scrap",
+      "weapon",
+      "craft:scrap-hatchet"
+    ],
+    "price": 20,
+    "sell_price": 10,
+    "weight_kg": 1.0,
+    "kind": "weapon",
+    "damage_modifier": 0,
+    "attack_bonus": 0,
+    "sharp": true,
+    "armor_bonus": 0,
+    "sharp_armor_bonus": 0,
+    "armor_coverage": 0,
+    "min_size": 2
+  },
+  {
+    "name": "iron pickaxe",
+    "keywords": [
+      "pickaxe",
+      "iron pickaxe",
+      "pick",
+      "weapon",
+      "craft:iron-pickaxe"
+    ],
+    "price": 35,
+    "sell_price": 17,
+    "weight_kg": 1.5,
+    "kind": "weapon",
+    "damage_modifier": 0,
+    "attack_bonus": 0,
+    "sharp": false,
+    "armor_bonus": 0,
+    "sharp_armor_bonus": 0,
+    "armor_coverage": 0,
+    "min_size": 2
+  },
+  {
+    "name": "foundry wrench-mace",
+    "keywords": [
+      "wrench-mace",
+      "foundry wrench-mace",
+      "mace",
+      "weapon",
+      "craft:foundry-wrench-mace"
+    ],
+    "price": 350,
+    "sell_price": 175,
+    "weight_kg": 1.5,
+    "kind": "weapon",
+    "damage_modifier": 1,
+    "attack_bonus": 0,
+    "sharp": false,
+    "armor_bonus": 0,
+    "sharp_armor_bonus": 0,
+    "armor_coverage": 0,
+    "min_size": 2
+  },
+  {
+    "name": "scrapper vest",
+    "keywords": [
+      "vest",
+      "scrapper vest",
+      "scrapper",
+      "armor",
+      "craft:scrapper-vest"
+    ],
+    "price": 450,
+    "sell_price": 225,
+    "weight_kg": 4.5,
+    "kind": "armor",
+    "damage_modifier": 0,
+    "attack_bonus": 0,
+    "sharp": false,
+    "armor_bonus": 1,
+    "sharp_armor_bonus": 2,
+    "armor_coverage": 6,
+    "min_size": 5
+  },
+  {
+    "name": "foundry power maul",
+    "keywords": [
+      "maul",
+      "foundry power maul",
+      "power maul",
+      "weapon",
+      "craft:foundry-power-maul"
+    ],
+    "price": 1600,
+    "sell_price": 800,
+    "weight_kg": 2.5,
+    "kind": "weapon",
+    "damage_modifier": 2,
+    "attack_bonus": 1,
+    "sharp": false,
+    "armor_bonus": 0,
+    "sharp_armor_bonus": 0,
+    "armor_coverage": 0,
+    "min_size": 4
+  },
+  {
+    "name": "composite scrap armor",
+    "keywords": [
+      "armor",
+      "composite scrap armor",
+      "composite",
+      "craft:composite-scrap-armor"
+    ],
+    "price": 1800,
+    "sell_price": 900,
+    "weight_kg": 14.0,
+    "kind": "armor",
+    "damage_modifier": 0,
+    "attack_bonus": 0,
+    "sharp": false,
+    "armor_bonus": 2,
+    "sharp_armor_bonus": 4,
+    "armor_coverage": 6,
+    "min_size": 5
+  },
+  {
+    "name": "artificer exo-blade",
+    "keywords": [
+      "exo-blade",
+      "artificer exo-blade",
+      "blade",
+      "weapon",
+      "craft:artificer-exo-blade"
+    ],
+    "price": 4200,
+    "sell_price": 2100,
+    "weight_kg": 1.2,
+    "kind": "weapon",
+    "damage_modifier": 2,
+    "attack_bonus": 2,
+    "sharp": true,
+    "armor_bonus": 0,
+    "sharp_armor_bonus": 0,
+    "armor_coverage": 0,
+    "min_size": 2
+  },
+  {
+    "name": "titan foundry exo-suit",
+    "keywords": [
+      "exo-suit",
+      "titan foundry exo-suit",
+      "exosuit",
+      "armor",
+      "craft:titan-foundry-exosuit"
+    ],
+    "price": 5500,
+    "sell_price": 2750,
+    "weight_kg": 30.0,
+    "kind": "armor",
+    "damage_modifier": 0,
+    "attack_bonus": 0,
+    "sharp": false,
+    "armor_bonus": 3,
+    "sharp_armor_bonus": 6,
+    "armor_coverage": 6,
+    "min_size": 5
   }
 ]

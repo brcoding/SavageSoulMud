@@ -1,0 +1,163 @@
+{
+  "passive_bonus_tool": "auto-extractor-rig",
+  "nodes": {
+    "rusted-hull": {
+      "name": "rusted hull pile",
+      "item": "scrap-iron",
+      "base_yield": 1,
+      "cooldown_seconds": 15,
+      "required_tools": [],
+      "tool_bonuses": [
+        {"tool": "plasma-cutter", "bonus": 3},
+        {"tool": "arc-welder", "bonus": 2},
+        {"tool": "salvage-prybar", "bonus": 1}
+      ],
+      "bonus_chance_pct": 20,
+      "bonus_item": "copper-wire",
+      "harvest_text": "You pry plates free from the rusted hull pile",
+      "bonus_text": "Motherlode! A bundle of intact wire shakes loose."
+    },
+    "timber-stack": {
+      "name": "seasoned beam stack",
+      "item": "rough-timber",
+      "base_yield": 1,
+      "cooldown_seconds": 15,
+      "required_tools": [],
+      "tool_bonuses": [
+        {"tool": "plasma-cutter", "bonus": 3},
+        {"tool": "rotary-saw", "bonus": 2},
+        {"tool": "scrap-hatchet", "bonus": 1}
+      ],
+      "bonus_chance_pct": 20,
+      "bonus_item": "rough-timber",
+      "harvest_text": "You split usable boards from the seasoned beam stack",
+      "bonus_text": "Motherlode! Clean heartwood splits free."
+    },
+    "coal-seam": {
+      "name": "coal and slag seam",
+      "item": "coal-chunk",
+      "base_yield": 1,
+      "cooldown_seconds": 15,
+      "required_tools": [],
+      "tool_bonuses": [
+        {"tool": "plasma-cutter", "bonus": 3},
+        {"tool": "power-drill", "bonus": 2},
+        {"tool": "iron-pickaxe", "bonus": 1}
+      ],
+      "bonus_chance_pct": 20,
+      "bonus_item": "scrap-iron",
+      "harvest_text": "You chip dense coal from the slag seam",
+      "bonus_text": "Motherlode! A rich pocket of scrap iron tumbles out."
+    },
+    "copper-vein": {
+      "name": "green copper vein",
+      "item": "raw-copper",
+      "base_yield": 1,
+      "cooldown_seconds": 15,
+      "required_tools": [],
+      "tool_bonuses": [
+        {"tool": "plasma-cutter", "bonus": 3},
+        {"tool": "power-drill", "bonus": 2},
+        {"tool": "iron-pickaxe", "bonus": 1}
+      ],
+      "bonus_chance_pct": 20,
+      "bonus_item": "raw-copper",
+      "harvest_text": "You crack bright ore from the green copper vein",
+      "bonus_text": "Motherlode! Pure copper glints in the fracture."
+    },
+    "titanium-outcrop": {
+      "name": "titanium ore outcrop",
+      "item": "titanium-ore",
+      "base_yield": 1,
+      "cooldown_seconds": 18,
+      "required_tools": ["iron-pickaxe", "power-drill", "plasma-cutter"],
+      "tool_bonuses": [
+        {"tool": "plasma-cutter", "bonus": 2},
+        {"tool": "power-drill", "bonus": 1}
+      ],
+      "bonus_chance_pct": 20,
+      "bonus_item": "titanium-ore",
+      "harvest_text": "You carve heavy ore from the titanium outcrop",
+      "bonus_text": "Motherlode! A gleaming titanium nugget breaks free."
+    },
+    "capacitor-bank": {
+      "name": "live capacitor bank",
+      "item": "power-cell",
+      "base_yield": 1,
+      "cooldown_seconds": 18,
+      "required_tools": ["soldering-iron", "arc-welder", "plasma-cutter"],
+      "tool_bonuses": [
+        {"tool": "plasma-cutter", "bonus": 2},
+        {"tool": "arc-welder", "bonus": 1}
+      ],
+      "bonus_chance_pct": 25,
+      "bonus_item": "circuit-board",
+      "harvest_text": "You pull a charged cell from the capacitor bank",
+      "bonus_text": "Intact salvage! A clean circuit board pops free."
+    },
+    "reactor-conduit": {
+      "name": "overcharged conduit",
+      "item": "flux-crystal",
+      "base_yield": 1,
+      "cooldown_seconds": 20,
+      "required_tools": ["power-drill", "plasma-cutter"],
+      "tool_bonuses": [
+        {"tool": "plasma-cutter", "bonus": 2}
+      ],
+      "bonus_chance_pct": 20,
+      "bonus_item": "alloy-core",
+      "harvest_text": "You extract a glowing crystal from the overcharged conduit",
+      "bonus_text": "Motherlode! An intact alloy core slides out."
+    },
+    "sulfur-vent": {
+      "name": "crystalline sulfur vent",
+      "item": "sulfur-crystal",
+      "base_yield": 1,
+      "cooldown_seconds": 15,
+      "required_tools": ["iron-pickaxe", "power-drill", "plasma-cutter"],
+      "tool_bonuses": [
+        {"tool": "plasma-cutter", "bonus": 2},
+        {"tool": "power-drill", "bonus": 1}
+      ],
+      "bonus_chance_pct": 20,
+      "bonus_item": "coal-chunk",
+      "harvest_text": "You scrape yellow crystals from the sulfur vent",
+      "bonus_text": "Motherlode! Packed fuel chunks break loose."
+    }
+  },
+  "tiers": [
+    {
+      "name": "Powered Bench",
+      "requirements": {"smelter-core": 2, "gear-assembly": 2, "iron-plate": 4},
+      "xp": 250,
+      "credits": 300,
+      "quest_points": 5,
+      "quest_name": null,
+      "unlock_summary": "Unlocks Tier 1 recipes: steel billets, copper coils, power drill, arc welder, rotary saw, and starter Foundry gear."
+    },
+    {
+      "name": "Automated Assembly",
+      "requirements": {"reinforced-frame": 2, "motor-assembly": 2, "circuit-board": 3},
+      "xp": 600,
+      "credits": 750,
+      "quest_points": 5,
+      "quest_name": null,
+      "unlock_summary": "Unlocks Tier 2 recipes: titanium ingots, alloy plates, plasma cutter, auto-extractor rig, power maul, and composite armor."
+    },
+    {
+      "name": "Heavy Fabrication",
+      "requirements": {"control-unit": 2, "hydraulic-press-module": 2, "alloy-plate": 4, "flux-crystal": 2},
+      "xp": 1500,
+      "credits": 2000,
+      "quest_points": 10,
+      "quest_name": "Master of the Southfield Foundry",
+      "unlock_summary": "Unlocks Tier 3 apex builds: overclocked flux core, Artificer Exo-Blade, Titan Foundry Exo-Suit, and repeatable supply contracts."
+    }
+  ],
+  "contract": {
+    "name": "Foundry Supply Shipment",
+    "requirements": {"reinforced-frame": 1, "alloy-plate": 2, "control-unit": 1},
+    "xp": 150,
+    "credits": 600
+  }
+}

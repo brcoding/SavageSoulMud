@@ -9,74 +9,76 @@ pub(crate) fn register(app: &mut App) {
     else {
         return;
     };
-    for word in [
-        "creator",
-        "rebuild",
-        "respec",
-        "race",
-        "races",
-        "buyoff",
-        "ask",
-        "talk",
-        "score",
-        "stats",
-        "train",
-        "pecs",
-        "learn",
-        "wield",
-        "wear",
-        "remove",
-        "attack",
-        "kill",
-        "stop",
-        "defend",
-        "rest",
-        "recover",
-        "task",
-        "soulheal",
-        "awardxp",
-        "exchange",
-        "drink",
-        "eat",
-        "disarm",
-        "activate",
-        "trample",
-        "stomp",
-        "screenreader",
-        "combatlog",
-        "prompt",
-        "spawns",
-        "put",
-        "place",
-        "sit",
-        "lie",
-        "lay",
-        "stand",
-        "hack",
-        "craft",
-        "reduce",
-        "recipes",
-        "reductions",
-        "resources",
-        "press",
-        "intermud",
-        "i3",
-        "imud",
-        "zebedee",
-        "i2",
-        "protocols",
-        "grapevine",
-        "gv",
-    ] {
-        let verb = word.to_string();
-        registry.register(word, move |rest| {
-            Some(Command::SavageSoul {
-                verb: verb.clone(),
-                arg: rest.into(),
-            })
-        });
-        registry.deprioritize(word);
-    }
+    register_words(
+        &mut registry,
+        &[
+            "creator",
+            "rebuild",
+            "respec",
+            "race",
+            "races",
+            "buyoff",
+            "ask",
+            "talk",
+            "score",
+            "stats",
+            "train",
+            "pecs",
+            "learn",
+            "wield",
+            "wear",
+            "remove",
+            "attack",
+            "kill",
+            "stop",
+            "defend",
+            "rest",
+            "recover",
+            "task",
+            "soulheal",
+            "awardxp",
+            "exchange",
+            "drink",
+            "eat",
+            "disarm",
+            "activate",
+            "trample",
+            "stomp",
+            "screenreader",
+            "combatlog",
+            "prompt",
+            "spawns",
+            "put",
+            "place",
+            "sit",
+            "lie",
+            "lay",
+            "stand",
+            "hack",
+            "craft",
+            "reduce",
+            "recipes",
+            "reductions",
+            "resources",
+            "press",
+            "intermud",
+            "i3",
+            "imud",
+            "zebedee",
+            "i2",
+            "protocols",
+            "grapevine",
+            "gv",
+            "gather",
+            "mine",
+            "chop",
+            "salvage",
+            "forage",
+            "workshop",
+            "milestones",
+            "deliver",
+        ],
+    );
     registry.replace("look", look);
     registry.replace("read", |rest| {
         (!rest.is_empty()).then(|| look(rest)).flatten()
@@ -98,6 +100,19 @@ pub(crate) fn register(app: &mut App) {
     });
     registry.replace("open", |rest| door(rest, true));
     registry.replace("close", |rest| door(rest, false));
+}
+
+fn register_words(registry: &mut CommandRegistry<Command>, words: &[&str]) {
+    for word in words {
+        let verb = (*word).to_string();
+        registry.register(word, move |rest| {
+            Some(Command::SavageSoul {
+                verb: verb.clone(),
+                arg: rest.into(),
+            })
+        });
+        registry.deprioritize(word);
+    }
 }
 
 fn look(rest: &str) -> Option<Command> {
@@ -177,5 +192,47 @@ mod tests {
             registry.resolve("kill", "rat"),
             Some(Command::SavageSoul { .. })
         ));
+        assert!(
+            !matches!(registry.resolve("g", "lantern"), Some(Command::SavageSoul { verb, .. }) if verb == "gather")
+        );
+        assert!(matches!(
+            registry.resolve("d", ""),
+            Some(Command::Move {
+                direction: Cardinal::Down
+            })
+        ));
+        assert!(
+            matches!(registry.resolve("gather", "hull"), Some(Command::SavageSoul { verb, .. }) if verb == "gather")
+        );
+        assert_eq!(
+            registry.resolve("w", ""),
+            Some(Command::Move {
+                direction: Cardinal::West
+            })
+        );
+        assert_eq!(
+            registry.resolve("s", ""),
+            Some(Command::Move {
+                direction: Cardinal::South
+            })
+        );
+        assert_eq!(registry.resolve("m", ""), Some(Command::Map));
+        assert_eq!(
+            registry.resolve("d", ""),
+            Some(Command::Move {
+                direction: Cardinal::Down
+            })
+        );
+        assert!(matches!(
+            registry.resolve("get", "lantern"),
+            Some(Command::Get { .. })
+        ));
+        assert!(matches!(
+            registry.resolve("g", "lantern"),
+            Some(Command::Goto { .. })
+        ));
+        assert!(
+            !matches!(registry.resolve("g", "lantern"), Some(Command::SavageSoul { verb, .. }) if verb == "gather" || verb == "gv")
+        );
     }
 }

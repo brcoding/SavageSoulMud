@@ -8,9 +8,9 @@ pub(super) fn plan_recipe(
     catalog: &Catalog,
     r: &Recipe,
     pack: &[(Entity, StoredObject)],
-    verb: &str,
-    target: Option<Entity>,
+    opts: (&str, Option<Entity>, usize),
 ) -> Result<(HashSet<Entity>, Vec<StoredObject>), String> {
+    let (verb, target, batch) = opts;
     let room = world.get::<InRoom>(actor).ok_or("You are nowhere.")?.room;
     let fixtures: Vec<(String, Vec<String>)> = world
         .query_filtered::<(&GrimName, Option<&Keywords>, &InRoom), Without<Actor>>()
@@ -32,9 +32,17 @@ pub(super) fn plan_recipe(
             return Err(format!("You need access to {}.", display(catalog, tool)));
         }
     }
+    let soul = world
+        .get::<crate::savage_rules::SoulData>(actor)
+        .ok_or("Your character record is unavailable.")?;
+    let weapon = soul.weapon.clone();
+    let armor = soul.armor.clone();
     let mut removed = HashSet::new();
     for (id, amount) in &r.ingredients {
-        if *amount == 0 || *amount > 1000 {
+        let amount = amount
+            .checked_mul(batch)
+            .ok_or("That recipe has an invalid quantity.")?;
+        if amount == 0 || amount > 1000 {
             return Err("That recipe has an invalid quantity.".into());
         }
         let selected: Vec<Entity> = pack
@@ -42,33 +50,40 @@ pub(super) fn plan_recipe(
             .filter(|(e, i)| {
                 !removed.contains(e)
                     && !expired(i)
+                    && !equipped(i, &weapon, &armor)
                     && (verb != "reduce" || target.is_some_and(|t| t == *e))
                     && (matches_item(catalog, i, id)
                         || (verb == "reduce"
-                            && target.is_some_and(|target| target == *e)
+                            && target.is_some_and(|want| want == *e)
                             && !i.keywords.iter().any(|k| k.starts_with("craft:"))
                             && r.aliases.iter().any(|a| named(i, a))))
             })
             .map(|(e, _)| *e)
-            .take(*amount)
+            .take(amount)
             .collect();
-        if selected.len() != *amount {
+        if selected.len() != amount {
             return Err(format!("You need {amount} {}.", display(catalog, id)));
         }
         removed.extend(selected);
     }
     let mut outputs = Vec::new();
     for (id, amount) in &r.products {
-        if *amount == 0 || *amount > 1000 || outputs.len() + amount > 1000 {
+        let amount = amount
+            .checked_mul(batch)
+            .ok_or("That recipe has an invalid output quantity.")?;
+        if amount == 0 || amount > 1000 || outputs.len() + amount > 1000 {
             return Err("That recipe has an invalid output quantity.".into());
         }
         let item = catalog
             .items
             .get(id)
             .ok_or("That recipe has a missing product; no items changed.")?;
-        for _ in 0..*amount {
+        for _ in 0..amount {
             let mut item = item.clone();
-            item.keywords.push(format!("craft:{id}"));
+            let tag = format!("craft:{id}");
+            if !item.keywords.iter().any(|k| k == &tag) {
+                item.keywords.push(tag);
+            }
             outputs.push(item);
         }
     }
@@ -82,8 +97,9 @@ pub(super) fn finish_recipe(
     r: &Recipe,
     pack: &[(Entity, StoredObject)],
     plan: (HashSet<Entity>, Vec<StoredObject>),
-    verb: &str,
+    opts: (&str, usize),
 ) -> Result<(), String> {
+    let (verb, batch) = opts;
     let (removed, outputs) = plan;
     let mut character = world
         .get::<Character>(actor)
@@ -91,8 +107,12 @@ pub(super) fn finish_recipe(
         .clone();
     character.game_state.insert(
         "savage_soul".into(),
-        serde_json::to_value(world.get::<crate::savage_rules::SoulData>(actor).unwrap())
-            .map_err(|_| "Could not save character conditions.")?,
+        serde_json::to_value(
+            world
+                .get::<crate::savage_rules::SoulData>(actor)
+                .ok_or("Your character record is unavailable.")?,
+        )
+        .map_err(|_| "Could not save character conditions.")?,
     );
     let mut saved = StoredCharacter::from_components(
         world
@@ -124,18 +144,22 @@ pub(super) fn finish_recipe(
             CarriedBy { carrier: actor },
         ));
     }
-    say(
-        world,
-        actor,
-        format!(
-            "You {} {}. Produced: {}.",
-            if verb == "reduce" { "reduce" } else { "craft" },
-            r.name,
-            r.products
-                .iter()
-                .map(|(id, n)| format!("{n} {}", display(catalog, id)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-    )
+    let produced = r
+        .products
+        .iter()
+        .map(|(id, n)| format!("{} {}", n.saturating_mul(batch), display(catalog, id)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let action = if verb == "reduce" { "reduce" } else { "craft" };
+    let text = if batch > 1 {
+        format!("You {action} {} x{batch}. Produced: {produced}.", r.name)
+    } else {
+        format!("You {action} {}. Produced: {produced}.", r.name)
+    };
+    say(world, actor, text)
+}
+
+fn equipped(item: &StoredObject, weapon: &str, armor: &str) -> bool {
+    (!weapon.is_empty() && item.name.eq_ignore_ascii_case(weapon))
+        || (!armor.is_empty() && item.name.eq_ignore_ascii_case(armor))
 }

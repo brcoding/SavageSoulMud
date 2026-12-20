@@ -8,7 +8,8 @@ Large subsystems use private child modules while retaining their parent entry
 points. `savage_soul/` separates saved state, commands, conditions and combat;
 combat separates initiative, activations, narration and final persistence.
 `creator/` separates draft commands from transactions, `population/` navigation
-from simulation, and `crafting/transaction.rs` planning from publication.
+from simulation, `crafting/transaction.rs` planning from publication, and
+`foundry/` gathering from milestone delivery.
 `intermud/`, `zebedee/` and `grapevine/` separate transport, command handling and
 delivery; `client_protocols/` separates snapshots, codecs and session updates.
 Plugin scheduling, authored data formats and player commands are unchanged.
@@ -45,6 +46,7 @@ Player-facing verbs and where to find their handlers.
 | `put`, `place`, `sit`, `lie`, `lay`, `stand` | `medical::place` / `rest` / `stand` (`src/medical.rs`) | Table, body and posture interactions. |
 | `hack` | `hack::command` (`src/hack.rs`) | Terminal puzzles. |
 | `craft`, `reduce`, `recipes`, `reductions`, `resources` | `crafting::command` (`src/crafting.rs`) | Material and crafting actions. |
+| `gather`, `mine`, `chop`, `salvage`, `forage`, `workshop`, `milestones`, `deliver` | `foundry::command` (`src/foundry.rs`) | Foundry node gathering and milestone delivery. |
 | `screenreader`, `combatlog`, `prompt` | `preferences::command` (`src/preferences.rs`) | Saved presentation preferences. |
 | `intermud`, `i3`, `imud` / `zebedee`, `i2` / `protocols` | `src/intermud/delivery.rs`, `src/zebedee/commands.rs`, `src/client_protocols/commands.rs` | Network adapters and client protocols. |
 
@@ -63,6 +65,9 @@ Deferred frames retain their order in a bounded per-connection backlog. Exceedin
 |---|---|---|
 | `AreaBlueprintDir` | Resource | `src/seed.rs` |
 | `trainer_ai::Bridge` | Resource | `src/trainer_ai.rs` (optional worker queues) |
+| `foundry::NodeCooldowns` | Resource | `src/foundry.rs` |
+| Foundry catalog | Data | `data/savage-soul/foundry.json` |
+| Foundry Works area | Data | `data/areas/foundry-works.json` |
 
 ## Binaries
 
@@ -84,7 +89,7 @@ from semantic history; see [release version policy](../../tools/server-host/RELE
 
 ## Notes
 - The world seed is exposed as a **library** (`src/lib.rs` → `seed`) so the test harness boots the *same* world the binary ships.
-- Area/room content lives in `data/areas/*.json` (repo root), not in code — edit and restart, no recompile. References use stable `GrimId`s, not slugs; only `canonical` areas load at startup (see `docs/adr/0001-area-identity-and-instancing.md`).
+- Area/room content lives in `data/areas/*.json` (repo root), not in code — edit and restart, no recompile. References use stable `GrimId`s, not slugs; only `canonical` areas load at startup (see `docs/adr/0001-area-identity-and-instancing.md`). Southfield Foundry Works is `data/areas/foundry-works.json`, wired west of the East Southfield courtyard. Node, tier, and contract data live in `data/savage-soul/foundry.json`.
 - Savsoul adds 20 Royal Oak rooms, reached through the tavern's west door. Room blueprints may include `scenery` with object-shaped descriptions/keywords; the seed omits the `Object` marker so these fixtures are inspectable but immovable. See `SAVSOUL-LOCAL.md` for migration details and startup.
 - The current LPC backup adds 500 static rooms and 134 placed NPCs. Go down from the Royal Oak medical room to Campus, then west to the Travel Concourse. NPC blueprints accept optional `race`, `level` (default 1), and `gender` (male/female/neutral); scripts require separate ports. See `migration/POPULATION.md` and `population-report.json` for destinations and conversion gaps.
 - Vanilla scenarios use `tests/fixtures/areas`; `tests/savsoul.rs` runs against the deployed area files and validates the new door and room routes.
