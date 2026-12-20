@@ -159,11 +159,10 @@ pub(super) fn ask_rigs(world: &mut World, actor: Entity, _topic: &str) -> Result
                 );
                 return Ok(());
             }
-            let text = if !stage.summary.is_empty() {
-                format!(
-                    "{} Read your work slip for the parts list and yard directions.",
-                    stage.summary
-                )
+            let summary = strip_markup(stage.summary.trim());
+            let summary = summary.trim();
+            let text = if !summary.is_empty() {
+                format!("{summary} Read your work slip for the parts list and yard directions.")
             } else {
                 "Read your work slip for the parts list and yard directions.".into()
             };
@@ -184,11 +183,89 @@ pub(super) fn ask_rigs(world: &mut World, actor: Entity, _topic: &str) -> Result
 }
 
 pub(super) fn stage_label(stage: &Tier) -> &str {
-    if stage.stage_title.is_empty() {
+    let title = stage.stage_title.trim();
+    if title.is_empty() {
         &stage.name
     } else {
-        &stage.stage_title
+        title
     }
+}
+
+fn is_brace_code(c: char) -> bool {
+    matches!(
+        c,
+        'x' | 'X' | '9' | '1'
+            ..='8'
+                | 'k'
+                | 'r'
+                | 'g'
+                | 'y'
+                | 'b'
+                | 'm'
+                | 'c'
+                | 'w'
+                | 'K'
+                | 'R'
+                | 'G'
+                | 'Y'
+                | 'B'
+                | 'M'
+                | 'C'
+                | 'W'
+                | '!'
+                | '@'
+                | '#'
+                | '%'
+                | '^'
+                | '&'
+                | '*'
+    )
+}
+
+fn strip_markup(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '{' => match chars.next() {
+                None => out.push('{'),
+                Some('{') => out.push('{'),
+                Some(c) if is_brace_code(c) => {}
+                Some(c) => {
+                    out.push('{');
+                    out.push(c);
+                }
+            },
+            '@' => match chars.next() {
+                None => out.push('@'),
+                Some('@') => out.push('@'),
+                Some('r' | 'R') => {}
+                Some(c @ ('x' | 'X' | 'b' | 'B')) => {
+                    let mut hex = String::new();
+                    while hex.len() < 3 {
+                        match chars.peek() {
+                            Some(d) if d.is_ascii_hexdigit() => {
+                                hex.push(*d);
+                                chars.next();
+                            }
+                            _ => break,
+                        }
+                    }
+                    if hex.len() != 3 {
+                        out.push('@');
+                        out.push(c);
+                        out.push_str(&hex);
+                    }
+                }
+                Some(c) => {
+                    out.push('@');
+                    out.push(c);
+                }
+            },
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 pub(super) fn foundry_note(world: &World, actor: Entity) -> Option<String> {
@@ -348,6 +425,31 @@ mod tests {
             locations: Vec::new(),
         };
         assert_eq!(stage_label(&named), "Powered Bench");
+        let padded = Tier {
+            name: "Powered Bench".into(),
+            requirements: Default::default(),
+            xp: 1,
+            credits: 1,
+            quest_points: 1,
+            quest_name: None,
+            unlock_summary: String::new(),
+            stage_title: "\nStage 1 of 3: Powered Bench\n".into(),
+            summary: String::new(),
+            goals: Vec::new(),
+            locations: Vec::new(),
+        };
+        assert_eq!(stage_label(&padded), "Stage 1 of 3: Powered Bench");
+    }
+
+    #[test]
+    fn strip_markup_drops_color_codes() {
+        assert_eq!(
+            strip_markup("{WGather yard salvage{x at the {bHUB console{x."),
+            "Gather yard salvage at the HUB console."
+        );
+        assert_eq!(strip_markup("@xf00Hi@r"), "Hi");
+        assert_eq!(strip_markup("@b0a0Hi@R"), "Hi");
+        assert_eq!(strip_markup("{{Wliteral"), "{Wliteral");
     }
 
     #[test]

@@ -764,6 +764,25 @@ fn ask_rigs_and_accept_in_concourse() {
 }
 
 #[test]
+fn ask_rigs_mid_stage_strips_summary_color() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "plain@example.com", "Plain");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(s, "accept").assert_contains("battered work slip");
+    mud.send(s, "ask rigs")
+        .assert_contains("Foreman Rigs says")
+        .assert_contains(
+            "Gather yard salvage, craft Powered Bench parts, and deliver them at the HUB console.",
+        )
+        .assert_excludes("{W")
+        .assert_excludes("{b");
+    mud.send(s, "read work slip").assert_contains(
+        "{WGather yard salvage, craft Powered Bench parts, and deliver them{x at the {bHUB console{x.",
+    );
+}
+
+#[test]
 fn talk_to_rigs_notices_ready_pack() {
     let mut mud = Mud::with_savage_soul();
     let mut s = login(&mut mud, "pack@example.com", "Pack");

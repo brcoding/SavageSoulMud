@@ -30,7 +30,11 @@ pub(super) fn stage_card(
     let catalog = crate::crafting::load(world)?;
     let pack = crate::shop::held(world, actor);
     let (weapon, armor) = equipped_names(world, actor);
-    let mut text = super::quest::stage_label(stage).to_string();
+    let mut text = if stage.stage_title.is_empty() {
+        stage.name.clone()
+    } else {
+        stage.stage_title.clone()
+    };
     if !stage.summary.is_empty() {
         text.push('\n');
         text.push_str(&stage.summary);
@@ -57,7 +61,7 @@ pub(super) fn stage_card(
     }
     text.push_str(&location_block(&stage.locations));
     text.push_str(&format!(
-        "\nRewards: {} XP, {} credits, {} quest points.\n{}\nTurn in at the HUB Milestone Console in Foundry Concourse, then deliver.",
+        "\n\nRewards: {{W{}{{x XP, {{W{}{{x credits, {{W{}{{x quest points.\n{}\n\nTurn in at the {{yHUB Milestone Console{{x in {{bFoundry Concourse{{x, then deliver.",
         stage.xp, stage.credits, stage.quest_points, stage.unlock_summary
     ));
     Ok(text)
