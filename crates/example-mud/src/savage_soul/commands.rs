@@ -45,10 +45,7 @@ pub(super) fn run_command(
         .ok_or("Your Savage Soul record could not be loaded.")?
         .clone();
     let credits = world.get::<Character>(actor).unwrap().credits;
-    if soul.vision_penalty > 0 && ["inspect", "read_note", "disarm", "hack"].contains(&verb) {
-        return Err("It is too dark for that. Bring a light or use night vision.".into());
-    }
-
+    dark_check(&soul, verb)?;
     if dispatch_immediate(world, actor, verb, arg, &soul, credits)? {
         return Ok(());
     }
@@ -290,6 +287,15 @@ fn recover_stun(world: &mut World, actor: Entity, mut soul: SoulData) -> Result<
     Err("You are not able to recover from stun right now.".into())
 }
 
+fn dark_check(soul: &SoulData, verb: &str) -> Result<(), String> {
+    if soul.vision_penalty > 0
+        && ["inspect", "read_note", "read_work_slip", "disarm", "hack"].contains(&verb)
+    {
+        return Err("It is too dark for that. Bring a light or use night vision.".into());
+    }
+    Ok(())
+}
+
 fn dispatch_immediate(
     world: &mut World,
     actor: Entity,
@@ -306,13 +312,14 @@ fn dispatch_immediate(
         "protocols" => return (crate::client_protocols::command(world, actor, arg)).map(|_| true),
         "grapevine" | "gv" => return (crate::grapevine::command(world, actor, arg)).map(|_| true),
         "ask" | "talk" => return (crate::royal_oak::ask(world, actor, arg)).map(|_| true),
+        "tell" => return crate::royal_oak::route_tell(world, actor, arg),
         "press" => return (crate::morlock::press(world, actor, arg)).map(|_| true),
         "hack" => return (crate::hack::command(world, actor, arg)).map(|_| true),
         "craft" | "reduce" | "recipes" | "reductions" | "resources" => {
             return (crate::crafting::command(world, actor, verb, arg)).map(|_| true)
         }
         "gather" | "mine" | "chop" | "salvage" | "forage" | "workshop" | "milestones"
-        | "deliver" | "quest" | "quests" | "accept" | "read_board" => {
+        | "deliver" | "quest" | "quests" | "accept" => {
             return (crate::foundry::command(world, actor, verb, arg)).map(|_| true)
         }
         "spawns" => {
@@ -321,8 +328,21 @@ fn dispatch_immediate(
             return Ok(true);
         }
         "activate" => return (crate::royal_oak::activate(world, actor, arg)).map(|_| true),
+        "read_work_slip" => return crate::foundry::read_work_slip(world, actor, arg).map(|_| true),
         "inspect" | "read_note" => {
-            return (crate::desk::interact(world, actor, verb, arg)).map(|_| true)
+            if verb == "read_note" {
+                let pack = crate::shop::held(world, actor);
+                let slip = pack.iter().any(|(_, o)| o.name == "battered work slip");
+                let note = pack.iter().any(|(_, o)| o.name == "dagger note");
+                let arg_l = arg.trim();
+                if slip
+                    && (arg_l.eq_ignore_ascii_case("slip")
+                        || (arg_l.eq_ignore_ascii_case("paper") && !note))
+                {
+                    return crate::foundry::read_work_slip(world, actor, arg).map(|_| true);
+                }
+            }
+            return (crate::desk::interact(world, actor, verb, arg)).map(|_| true);
         }
         "creator" | "rebuild" | "respec" => {
             return (crate::creator::command(world, actor, arg)).map(|_| true)

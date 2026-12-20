@@ -20,11 +20,10 @@
             "board",
             "notice",
             "notice board",
-            "sign",
-            "foundry:board"
+            "sign"
           ],
           "description": [
-            "The notice board posts the Foundry quest, Rebuild the Southfield Foundry. Read board, then use accept. Use quests for goals. The loop is gather scrap, timber, coal, and ore. Craft parts at the workstations. Reduce corpses into salvage. Check workshop for the next milestone. Deliver finished work at the HUB console."
+            "HELP WANTED - Southfield Foundry Works. Salvage crews needed to get the floor back online. Report west to Foreman Rigs in the Foundry Concourse if you are looking for work."
           ]
         }
       ],
@@ -79,7 +78,7 @@
             "foreman rigs"
           ],
           "description": [
-            "Foreman Rigs keeps the works moving. He tells new hands to gather from the yard nodes, craft at the work bench, reduce corpses with the right tool, check workshop for the next list, and deliver at the HUB console. Ask rigs for current quest goals and directions."
+            "Foreman Rigs keeps the works moving. He looks for steady hands to help restore the Foundry, and gives directions to the yards, workstations, and HUB console when you talk to him."
           ],
           "room_description": "Foreman Rigs is here, watching the floor.",
           "race": "human",

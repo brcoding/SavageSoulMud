@@ -213,8 +213,11 @@ fn complete_tier(
     );
     let advanced = tier + 1;
     if (advanced as usize) < foundry.tiers.len() {
+        if super::quest::at_rigs(world, actor) {
+            text.push_str("\nForeman Rigs nods as the console chimes.");
+        }
         text.push_str(&format!(
-            "\n{}\nUse quests for your next goals and locations.",
+            "\nNext stage: {}. Use quests or talk to rigs for goals and locations.",
             super::quest::stage_label(&foundry.tiers[advanced as usize])
         ));
     } else {

@@ -2,15 +2,25 @@
 use bevy::prelude::*;
 use grim::components::Name as GrimName;
 use grim::events::InfoMessage;
-use grim::{Actor, Character, GrimId, StoredCharacter, StoredObject};
+use grim::{
+    Actor, Character, Creature, GrimId, InRoom, Player, Room, StoredCharacter, StoredObject,
+};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
+pub(super) mod cards;
 mod gather;
 mod milestones;
-mod quest;
+pub(super) mod quest;
+pub(super) mod slip;
+mod speech;
+pub(crate) use slip::read_work_slip;
+pub(crate) use speech::on_say;
 
 #[derive(Resource, Default)]
 pub(crate) struct NodeCooldowns(pub HashMap<(GrimId, Entity, String), f64>);
+
+#[derive(Resource, Default)]
+pub(crate) struct FoundryVisits(HashMap<Entity, Entity>);
 
 #[derive(Deserialize, Clone)]
 pub(super) struct Catalog {
@@ -108,9 +118,96 @@ pub(crate) fn command(
         "deliver" => milestones::deliver(world, actor, arg),
         "quest" | "quests" => quest::status(world, actor, arg),
         "accept" => quest::accept(world, actor, arg),
-        "read_board" => quest::read_board(world, actor, arg),
         _ => Err("Unknown foundry command.".into()),
     }
+}
+
+pub(super) fn emit_rigs_say(world: &mut World, rigs: Entity, text: impl Into<String>) {
+    let living = world.get::<Creature>(rigs).is_some()
+        && world.get::<InRoom>(rigs).is_some()
+        && !world
+            .get::<crate::savage_rules::SoulData>(rigs)
+            .is_some_and(|s| s.is_incapacitated());
+    if !living {
+        return;
+    }
+    let Some(channel) = world
+        .get_resource::<grim::ChannelRegistry>()
+        .and_then(|r| r.get("say").cloned())
+    else {
+        return;
+    };
+    world.write_message(grim::ChannelMessage {
+        origin: None,
+        hidden_origin: false,
+        channel,
+        actor: rigs,
+        text: text.into(),
+    });
+}
+
+pub(crate) fn tick(world: &mut World) {
+    let mut visits = world.remove_resource::<FoundryVisits>().unwrap_or_default();
+    let present: Vec<_> = world
+        .query_filtered::<(Entity, &InRoom), With<Player>>()
+        .iter(world)
+        .map(|(e, r)| (e, r.room))
+        .collect();
+    visits.0.retain(|e, _| present.iter().any(|(v, _)| v == e));
+    for (actor, room) in present {
+        if visits.0.get(&actor) == Some(&room) {
+            continue;
+        }
+        if greet_new_hand(world, actor, room) {
+            visits.0.insert(actor, room);
+        } else {
+            visits.0.remove(&actor);
+        }
+    }
+    world.insert_resource(visits);
+}
+
+fn greet_new_hand(world: &mut World, actor: Entity, room: Entity) -> bool {
+    if !world
+        .get::<Room>(room)
+        .is_some_and(|r| r.friendly_id == "foundry-concourse")
+    {
+        return true;
+    }
+    let Some(rigs_entity) = quest::rigs_entity(world, actor) else {
+        return false;
+    };
+    let Some(soul) = world.get::<crate::savage_rules::SoulData>(actor) else {
+        return true;
+    };
+    if soul.is_incapacitated() || crate::savage_soul::in_combat(world, actor) {
+        return false;
+    }
+    let state = world
+        .get::<Character>(actor)
+        .and_then(|c| c.game_state.get("foundry"));
+    let tier = state
+        .and_then(|v| v.get("tier"))
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let accepted = state
+        .and_then(|v| v.get("quest_accepted"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if accepted || tier > 0 {
+        return true;
+    }
+    let _ = say(
+        world,
+        actor,
+        "Foreman Rigs wipes grease from his hands and looks you over.".into(),
+    );
+    emit_rigs_say(
+        world,
+        rigs_entity,
+        "You look steady enough to swing a prybar. Half this floor is dark and I could use some help getting the Powered Bench back online. Talk to me if you are looking for work.",
+    );
+    true
 }
 
 pub(crate) fn ask_rigs(world: &mut World, actor: Entity, topic: &str) -> Result<(), String> {
@@ -119,19 +216,6 @@ pub(crate) fn ask_rigs(world: &mut World, actor: Entity, topic: &str) -> Result<
 
 pub(crate) fn quest_note(world: &World, actor: Entity) -> Option<String> {
     quest::foundry_note(world, actor)
-}
-
-pub(super) fn persist_accept(world: &mut World, actor: Entity) -> Result<(), String> {
-    let mut saved = snapshot(world, actor)?;
-    mark_accepted_state(&mut saved.game_state)?;
-    saved.inventory = crate::shop::held(world, actor)
-        .into_iter()
-        .map(|(_, o)| o)
-        .collect();
-    crate::shop::persist(world, &saved)
-        .map_err(|_| "Could not save quest acceptance. Your progress has not changed.")?;
-    world.entity_mut(actor).insert(saved.into_components().2);
-    Ok(())
 }
 
 pub(super) fn mark_accepted_state(

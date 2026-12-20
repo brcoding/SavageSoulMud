@@ -82,12 +82,19 @@ fn foundry_walks_west_from_southfield() {
         .assert_contains("East Southfield");
     mud.send(s, "west").assert_contains("Foundry Gate");
     mud.send(s, "read board")
-        .assert_contains("gather")
-        .assert_contains("Craft")
-        .assert_contains("Reduce")
-        .assert_contains("workshop")
-        .assert_contains("Deliver");
-    mud.send(s, "west").assert_contains("Foundry Concourse");
+        .assert_contains("HELP WANTED")
+        .assert_contains("Foreman Rigs")
+        .assert_contains("Foundry Concourse");
+    let arrived = mud.send(s, "west");
+    arrived
+        .assert_contains("Foundry Concourse")
+        .assert_contains("Foreman Rigs wipes grease")
+        .assert_contains("could use some help");
+    let greet = arrived.text();
+    let pos_room = greet.find("Foundry Concourse").expect("room");
+    let pos_emote = greet.find("Foreman Rigs wipes grease").expect("emote");
+    let pos_say = greet.find("You look steady enough").expect("greeting say");
+    assert!(pos_room < pos_emote && pos_emote < pos_say, "{greet}");
     mud.send(s, "look").assert_contains("Foreman Rigs");
     mud.send(s, "look console")
         .assert_contains("HUB milestone console");
@@ -598,33 +605,42 @@ fn overflow_rejects_delivery_without_mutating_state() {
 }
 
 #[test]
-fn foundry_board_accept_and_quests_persist() {
+fn foundry_rigs_talk_and_quests_persist() {
     let mut mud = Mud::with_savage_soul();
     let mut s = login(&mut mud, "guide@example.com", "Guide");
-    mud.send(s, "goto foundry-works:foundry-gate")
-        .assert_contains("Foundry Gate");
-    mud.send(s, "read board")
-        .assert_contains("Rebuild the Southfield Foundry")
-        .assert_contains("Stage 1 of 3: Powered Bench")
-        .assert_contains("Foundry Supply Crib")
-        .assert_contains("Use accept here")
-        .assert_contains("gather")
-        .assert_contains("Craft")
-        .assert_contains("Reduce")
-        .assert_contains("workshop")
-        .assert_contains("Deliver");
     mud.send(s, "quests")
-        .assert_contains("Available Quest: Rebuild the Southfield Foundry");
-    mud.send(s, "accept")
-        .assert_contains("Quest accepted: Rebuild the Southfield Foundry.")
-        .assert_contains("Stage 1 of 3: Powered Bench");
+        .assert_contains("Available Lead: Foreman Rigs in Foundry Concourse")
+        .assert_excludes("Stage 1 of 3: Powered Bench")
+        .assert_excludes("[0/4]");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse")
+        .assert_contains("could use some help");
+    mud.send(s, "look").assert_excludes("could use some help");
+    mud.send(s, "talk to rigs")
+        .assert_contains("battered work slip")
+        .assert_contains("Foreman Rigs says")
+        .assert_contains("Powered Bench")
+        .assert_contains("Supply Crib")
+        .assert_excludes("Locations:")
+        .assert_excludes("Rewards:");
     assert_eq!(
         mud.saved_character("Guide").game_state["foundry"]["quest_accepted"],
         true
     );
+    mud.send(s, "inventory")
+        .assert_contains("battered work slip");
+    mud.send(s, "read work slip")
+        .assert_contains("Battered Work Slip: Rebuild the Southfield Foundry")
+        .assert_contains("Stage 1 of 3: Powered Bench")
+        .assert_contains("[0/4]")
+        .assert_contains("Locations:")
+        .assert_contains("Rewards:");
+    mud.send(s, "look").assert_excludes("could use some help");
     let _ = mud.send(s, "quit");
     mud.disconnect(s);
     s = relog(&mut mud, "guide@example.com");
+    mud.send(s, "inventory")
+        .assert_contains("battered work slip");
     s = stash(
         &mut mud,
         s,
@@ -641,6 +657,9 @@ fn foundry_board_accept_and_quests_persist() {
         .assert_contains("[x]")
         .assert_contains("[1/4]")
         .assert_contains("Outer Salvage Yard");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse")
+        .assert_excludes("could use some help");
 }
 
 #[test]
@@ -656,10 +675,16 @@ fn accept_keeps_live_xp_and_quest_flag_after_move_or_quit() {
         c.game_state.get_mut("savage_soul").unwrap()["total_xp"] = serde_json::json!(before);
         c.game_state.get_mut("savage_soul").unwrap()["stunned"] = serde_json::json!(true);
     });
-    mud.send(s, "goto foundry-works:foundry-gate")
-        .assert_contains("Foundry Gate");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
     mud.send(s, "accept")
-        .assert_contains("Quest accepted: Rebuild the Southfield Foundry.");
+        .assert_contains("Foreman Rigs nods and hands you a battered work slip.")
+        .assert_contains("Foreman Rigs says")
+        .assert_excludes("Locations:")
+        .assert_excludes("Rewards:");
+    mud.send(s, "inventory")
+        .assert_contains("battered work slip");
+    mud.send(s, "east").assert_contains("Foundry Gate");
     mud.send(s, "east").assert_contains("East Southfield");
     let moved = mud.saved_character("Xpkeep");
     assert_eq!(moved.game_state["foundry"]["quest_accepted"], true);
@@ -680,21 +705,17 @@ fn accept_keeps_live_xp_and_quest_flag_after_move_or_quit() {
 }
 
 #[test]
-fn read_board_fails_in_darkness_at_foundry_gate() {
-    let mut mud = Mud::with_savage_soul();
-    let s = login(&mut mud, "dark@example.com", "Dark");
-    mud.send(s, "goto foundry-works:foundry-gate")
-        .assert_contains("Foundry Gate");
-    mud.darken_player_room("Dark");
-    let _ = mud.send(s, "look");
-    mud.send(s, "read board")
-        .assert_contains("It is too dark for that. Bring a light or use night vision.");
-}
-
-#[test]
-fn read_board_falls_through_outside_foundry_gate() {
+fn read_board_is_ordinary_look() {
     let mut mud = Mud::with_savage_soul();
     let s = login(&mut mud, "looker@example.com", "Looker");
+    mud.send(s, "goto foundry-works:foundry-gate")
+        .assert_contains("Foundry Gate");
+    mud.send(s, "look board")
+        .assert_contains("HELP WANTED")
+        .assert_contains("Foreman Rigs");
+    mud.send(s, "read board")
+        .assert_contains("HELP WANTED")
+        .assert_excludes("Stage 1 of 3: Powered Bench");
     mud.send(s, "goto foundry-works:foundry-concourse")
         .assert_contains("Foundry Concourse");
     let look = mud.send(s, "look board");
@@ -723,27 +744,78 @@ fn ask_rigs_and_accept_in_concourse() {
     let s = login(&mut mud, "rigs@example.com", "Rigs");
     mud.send(s, "goto foundry-works:foundry-concourse")
         .assert_contains("Foundry Concourse");
+    mud.send(s, "ask rigs help")
+        .assert_contains("battered work slip")
+        .assert_contains("Foreman Rigs says")
+        .assert_contains("Powered Bench")
+        .assert_contains("Supply Crib")
+        .assert_excludes("Locations:")
+        .assert_excludes("Rewards:");
     mud.send(s, "ask rigs")
-        .assert_contains("Foreman Rigs")
-        .assert_contains("Stage 1 of 3: Powered Bench")
-        .assert_contains("Foundry Supply Crib")
-        .assert_contains("accept");
-    mud.send(s, "accept")
-        .assert_contains("Quest accepted: Rebuild the Southfield Foundry.")
-        .assert_contains("[ ]");
-    mud.send(s, "ask rigs")
+        .assert_contains("Foreman Rigs says")
+        .assert_contains("work slip")
+        .assert_excludes("Locations:")
+        .assert_excludes("[0/4]");
+    mud.send(s, "read slip")
         .assert_contains("Stage 1 of 3: Powered Bench")
         .assert_contains("[0/4]");
+    mud.send(s, "accept")
+        .assert_contains("Active Quest: Rebuild the Southfield Foundry");
+}
+
+#[test]
+fn ask_rigs_mid_stage_strips_summary_color() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "plain@example.com", "Plain");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(s, "accept").assert_contains("battered work slip");
+    mud.send(s, "ask rigs")
+        .assert_contains("Foreman Rigs says")
+        .assert_contains(
+            "Gather yard salvage, craft Powered Bench parts, and deliver them at the HUB console.",
+        )
+        .assert_excludes("{W")
+        .assert_excludes("{b");
+    mud.send(s, "read work slip").assert_contains(
+        "{WGather yard salvage, craft Powered Bench parts, and deliver them{x at the {bHUB console{x.",
+    );
+}
+
+#[test]
+fn talk_to_rigs_notices_ready_pack() {
+    let mut mud = Mud::with_savage_soul();
+    let mut s = login(&mut mud, "pack@example.com", "Pack");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(s, "talk to rigs")
+        .assert_contains("battered work slip");
+    s = stash(
+        &mut mud,
+        s,
+        "pack@example.com",
+        "Pack",
+        &[
+            ("smelter-core", "smelter core", 2),
+            ("gear-assembly", "gear assembly", 2),
+            ("iron-plate", "iron plate", 4),
+        ],
+    );
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(s, "talk to rigs")
+        .assert_contains("Looks like you have everything for Stage 1 of 3: Powered Bench")
+        .assert_contains("use deliver");
 }
 
 #[test]
 fn deliver_advances_quests_and_completes_foundry() {
     let mut mud = Mud::with_savage_soul();
     let mut s = login(&mut mud, "stages@example.com", "Stages");
-    mud.send(s, "goto foundry-works:foundry-gate")
-        .assert_contains("Foundry Gate");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
     mud.send(s, "accept")
-        .assert_contains("Quest accepted: Rebuild the Southfield Foundry.");
+        .assert_contains("Foreman Rigs nods and hands you a battered work slip.");
     s = stash(
         &mut mud,
         s,
@@ -802,7 +874,12 @@ fn accept_refuses_combat_incapacity_and_wrong_room() {
     mud.send(s, "goto foundry-works:foundry-salvage-yard")
         .assert_contains("Outer Salvage Yard");
     mud.send(s, "accept").assert_contains(
-        "Visit the notice board at Foundry Gate (west of East Southfield) or Foreman Rigs in Foundry Concourse.",
+        "Foreman Rigs handles new hands in the Foundry Concourse (west of East Southfield, through Foundry Gate). Head there and talk to him.",
+    );
+    mud.send(s, "goto foundry-works:foundry-gate")
+        .assert_contains("Foundry Gate");
+    mud.send(s, "accept").assert_contains(
+        "Foreman Rigs handles new hands in the Foundry Concourse (west of East Southfield, through Foundry Gate). Head there and talk to him.",
     );
     start_combat(&mut mud, s);
     mud.send(s, "accept")
@@ -811,9 +888,11 @@ fn accept_refuses_combat_incapacity_and_wrong_room() {
     let s = relog_edit(&mut mud, s, "deny@example.com", "Deny", |c| {
         c.game_state.get_mut("savage_soul").unwrap()["stunned"] = serde_json::json!(true);
     });
-    mud.send(s, "goto foundry-works:foundry-gate")
-        .assert_contains("Foundry Gate");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
     mud.send(s, "accept")
+        .assert_contains("You cannot accept in your current condition.");
+    mud.send(s, "talk to rigs")
         .assert_contains("You cannot accept in your current condition.");
 }
 
@@ -823,10 +902,10 @@ fn activate_soulboy_mentions_foundry_stage() {
     let s = login(&mut mud, "boy@example.com", "Boy");
     mud.send(s, "east")
         .assert_contains("Sue gives you a Soulboy");
-    mud.send(s, "goto foundry-works:foundry-gate")
-        .assert_contains("Foundry Gate");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
     mud.send(s, "accept")
-        .assert_contains("Quest accepted: Rebuild the Southfield Foundry.");
+        .assert_contains("Foreman Rigs nods and hands you a battered work slip.");
     mud.send(s, "activate soulboy")
         .assert_contains("Active Foundry quest: Stage 1 of 3: Powered Bench")
         .assert_contains("Use quests for goals and locations.");
@@ -847,11 +926,14 @@ fn progressed_tier_one_without_accept_shows_stage_two() {
     mud.send(s, "activate soulboy")
         .assert_contains("Active Foundry quest: Stage 2 of 3: Automated Assembly")
         .assert_contains("Use quests for goals and locations.");
-    mud.send(s, "goto foundry-works:foundry-gate")
-        .assert_contains("Foundry Gate");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse")
+        .assert_excludes("could use some help");
     let accepted = mud.send(s, "accept");
     accepted
-        .assert_contains("Quest accepted: Rebuild the Southfield Foundry.")
+        .assert_contains("Foreman Rigs nods and hands you a battered work slip.")
+        .assert_excludes("Stage 1 of 3: Powered Bench");
+    mud.send(s, "read work slip")
         .assert_contains("Stage 2 of 3: Automated Assembly")
         .assert_excludes("Stage 1 of 3: Powered Bench");
     assert_eq!(
@@ -864,6 +946,223 @@ fn progressed_tier_one_without_accept_shows_stage_two() {
     );
 }
 
+const RIGS_GREET: &str = "could use some help";
+const RIGS_NOD: &str = "Foreman Rigs nods as the console chimes.";
+const NEXT_STAGE: &str =
+    "Next stage: Stage 2 of 3: Automated Assembly. Use quests or talk to rigs for goals and locations.";
+
+fn stage_one_pack() -> [(&'static str, &'static str, usize); 3] {
+    [
+        ("smelter-core", "smelter core", 2),
+        ("gear-assembly", "gear assembly", 2),
+        ("iron-plate", "iron plate", 4),
+    ]
+}
+
+#[test]
+fn deliver_omits_rigs_nod_when_foreman_is_down() {
+    let mut mud = Mud::with_savage_soul();
+    let mut s = login(&mut mud, "nod@example.com", "Nodder");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(s, "accept")
+        .assert_contains("Foreman Rigs nods and hands you a battered work slip.");
+    s = stash(&mut mud, s, "nod@example.com", "Nodder", &stage_one_pack());
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.edit_soul("Foreman Rigs", |soul| soul.stunned = true);
+    mud.send(s, "deliver")
+        .assert_contains("Milestone complete: Powered Bench")
+        .assert_contains(NEXT_STAGE)
+        .assert_excludes(RIGS_NOD);
+}
+
+#[test]
+fn concourse_greeting_waits_for_temporary_skips() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "wait@example.com", "Waiter");
+    mud.edit_soul("Foreman Rigs", |soul| soul.stunned = true);
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse")
+        .assert_excludes(RIGS_GREET);
+    mud.edit_soul("Foreman Rigs", |soul| soul.stunned = false);
+    mud.recv(s).assert_contains(RIGS_GREET);
+    mud.send(s, "look").assert_excludes(RIGS_GREET);
+
+    let s = login(&mut mud, "stun@example.com", "Stunner");
+    mud.edit_soul("Stunner", |soul| soul.stunned = true);
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse")
+        .assert_excludes(RIGS_GREET);
+    mud.send(s, "recover")
+        .assert_contains("recover from stun")
+        .assert_contains(RIGS_GREET);
+    mud.send(s, "look").assert_excludes(RIGS_GREET);
+
+    let s = login(&mut mud, "fight@example.com", "Fighter");
+    mud.edit_soul("Foreman Rigs", |soul| soul.stunned = true);
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse")
+        .assert_excludes(RIGS_GREET);
+    mud.move_named_to_room_of("Quartermaster Wren", "Fighter");
+    mud.send(s, "defend none").assert_contains("Defense");
+    mud.send(s, "kill wren").assert_excludes(RIGS_GREET);
+    mud.edit_soul("Foreman Rigs", |soul| soul.stunned = false);
+    mud.recv(s).assert_excludes(RIGS_GREET);
+    let stopped = mud.send(s, "stop");
+    stopped.assert_contains("You stop attacking");
+    mud.edit_soul("Fighter", |soul| {
+        soul.stunned = false;
+        soul.unconscious = false;
+        soul.comatose = false;
+    });
+    let greeted = format!("{}{}", stopped.text(), mud.recv(s).text());
+    assert!(greeted.contains(RIGS_GREET), "{greeted}");
+    mud.send(s, "look").assert_excludes(RIGS_GREET);
+}
+
+#[test]
+fn say_and_tell_reach_foreman_rigs() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "talker@example.com", "Talker");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(s, "say no thanks")
+        .assert_contains("You say")
+        .assert_excludes("battered work slip");
+    mud.send(s, "say not interested")
+        .assert_excludes("battered work slip");
+    mud.send(s, "quests")
+        .assert_contains("Available Lead: Foreman Rigs")
+        .assert_excludes("Active Quest");
+    let spoken = mud.send(s, "say what work?");
+    spoken
+        .assert_contains("You say")
+        .assert_contains("what work?")
+        .assert_contains("battered work slip")
+        .assert_contains("Foreman Rigs says")
+        .assert_contains("Good. Start by getting the Powered Bench back online")
+        .assert_excludes("Locations:")
+        .assert_excludes("Rewards:");
+    let text = spoken.text();
+    let pos_say = text.find("You say").expect("say echo");
+    let pos_emote = text
+        .find("Foreman Rigs nods and hands you a battered work slip.")
+        .expect("rigs emote");
+    let pos_rigs = text
+        .find("Good. Start by getting the Powered Bench back online")
+        .expect("rigs say");
+    assert!(pos_say < pos_emote && pos_emote < pos_rigs, "{text}");
+    assert!(
+        text.contains("\n\n") || text[pos_say..pos_emote].contains('\n'),
+        "{text}"
+    );
+    mud.send(s, "quests")
+        .assert_contains("Active Quest")
+        .assert_contains("Stage 1");
+    mud.send(s, "say nice weather")
+        .assert_contains("You say")
+        .assert_contains("nice weather")
+        .assert_excludes("Foreman Rigs says");
+    mud.send(s, "say rigs what next?")
+        .assert_contains("Foreman Rigs says")
+        .assert_contains("work slip")
+        .assert_excludes("Locations:");
+    mud.send(s, "look work slip")
+        .assert_contains("Stage 1 of 3: Powered Bench");
+
+    let q = login(&mut mud, "quote@example.com", "Quoter");
+    mud.send(q, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(q, "'what work?")
+        .assert_contains("You say")
+        .assert_contains("what work?")
+        .assert_contains("battered work slip");
+    mud.send(q, "quests")
+        .assert_contains("Active Quest")
+        .assert_contains("Stage 1");
+
+    let t = login(&mut mud, "teller@example.com", "Teller");
+    mud.send(t, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(t, "tell rigs what work?")
+        .assert_contains("battered work slip");
+    mud.send(t, "tell foreman what work?")
+        .assert_contains("Foreman Rigs says")
+        .assert_contains("work slip");
+    mud.send(t, "tell foreman rigs what work?")
+        .assert_contains("Foreman Rigs says")
+        .assert_contains("work slip");
+
+    let a = login(&mut mud, "alice-tell@example.com", "Alice");
+    let b = login(&mut mud, "bob-tell@example.com", "Bob");
+    mud.send(a, "tell Bob hi")
+        .assert_contains("You tell Bob 'hi'");
+    mud.recv(b).assert_contains("Alice tells you 'hi'");
+    mud.send(a, "tell ghost hi")
+        .assert_contains("No one named 'ghost' is here to tell.");
+}
+
+#[test]
+fn tell_and_whisper_cover_npcs_and_visibility() {
+    let mut mud = Mud::with_savage_soul();
+    let d = login(&mut mud, "dontknow@example.com", "Dontknow");
+    mud.send(d, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(d, "say I do not know what work you mean")
+        .assert_contains("battered work slip");
+    mud.send(d, "quests")
+        .assert_contains("Active Quest")
+        .assert_contains("Stage 1");
+
+    let w = login(&mut mud, "whisper@example.com", "Whisper");
+    mud.send(w, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(w, "whisper rigs what work?")
+        .assert_contains("battered work slip");
+
+    let u = login(&mut mud, "tullytell@example.com", "Asker");
+    mud.send(u, "goto savsoul:smallwhiteshack")
+        .assert_contains("Small Shack Interior");
+    let mut tully = mud
+        .send(u, "tell tully how do I level up?")
+        .text()
+        .to_string();
+    for _ in 0..8 {
+        if tully.contains("Tully says") {
+            break;
+        }
+        tully.push_str(mud.recv(u).text());
+    }
+    assert!(tully.contains("Tully says"), "{tully}");
+    assert!(tully.contains("no automatic class-level"), "{tully}");
+
+    let hidden = login(&mut mud, "rigston@example.com", "Rigston");
+    mud.send(hidden, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(hidden, "wizinvis")
+        .assert_contains("invisibility on");
+    let hand = login(&mut mud, "hand@example.com", "Hand");
+    mud.send(hand, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.edit_character("Hand", |c| c.roles.clear());
+    mud.send(hand, "tell rigs what work?")
+        .assert_contains("battered work slip")
+        .assert_excludes("You tell Rigston");
+    let _ = mud.send(hidden, "quit");
+    mud.disconnect(hidden);
+
+    let stun = login(&mut mud, "stuntalk@example.com", "Stuntalk");
+    mud.send(stun, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.edit_soul("Stuntalk", |soul| soul.stunned = true);
+    mud.send(stun, "say what work?")
+        .assert_contains("You cannot accept in your current condition.");
+    mud.send(stun, "tell rigs what work?")
+        .assert_contains("You cannot accept in your current condition.");
+    mud.send(stun, "quests").assert_excludes("Active Quest");
+}
+
 #[test]
 fn help_quests_opens_the_quests_guide() {
     let mut mud = Mud::with_savage_soul();
@@ -872,5 +1171,192 @@ fn help_quests_opens_the_quests_guide() {
         .assert_contains("Quests")
         .assert_contains("Rebuild the Southfield Foundry")
         .assert_contains("accept")
+        .assert_contains("talk to rigs")
+        .assert_contains("read work slip")
         .assert_contains("Savior of Royal Oak");
+}
+
+#[test]
+fn work_slip_reads_live_progress_and_replaces_when_dropped() {
+    let mut mud = Mud::with_savage_soul();
+    let mut s = login(&mut mud, "slip@example.com", "Slip");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(s, "accept")
+        .assert_contains("Foreman Rigs nods and hands you a battered work slip.");
+    mud.send(s, "read battered work slip")
+        .assert_contains("Battered Work Slip: Rebuild the Southfield Foundry")
+        .assert_contains("[0/4]");
+    s = stash(
+        &mut mud,
+        s,
+        "slip@example.com",
+        "Slip",
+        &[("iron-plate", "iron plate", 1)],
+    );
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(s, "read work slip").assert_contains("[1/4]");
+    mud.send(s, "drop slip")
+        .assert_contains("battered work slip");
+    mud.send(s, "inventory")
+        .assert_excludes("battered work slip");
+    mud.send(s, "ask rigs").assert_contains(
+        "Foreman Rigs pulls a fresh work slip from his clipboard and hands it to you.",
+    );
+    mud.send(s, "inventory")
+        .assert_contains("battered work slip");
+    mud.send(s, "ask rigs").assert_excludes("fresh work slip");
+    let slips = mud
+        .saved_character("Slip")
+        .inventory
+        .iter()
+        .filter(|i| i.name == "battered work slip")
+        .count();
+    assert_eq!(slips, 1);
+}
+
+fn dagger_note() -> StoredObject {
+    StoredObject {
+        condition: None,
+        name: "dagger note".into(),
+        description: vec!["Beware the Archwraith.".into()],
+        keywords: vec![
+            "note".into(),
+            "paper".into(),
+            "slip".into(),
+            "dagger note".into(),
+        ],
+        room_description: "A small note lies here.".into(),
+    }
+}
+
+#[test]
+fn dagger_note_and_work_slip_read_independently() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "both@example.com", "Both");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(s, "accept")
+        .assert_contains("Foreman Rigs nods and hands you a battered work slip.");
+    let _ = mud.send(s, "quit");
+    mud.disconnect(s);
+    mud.edit_saved_character("Both", |c| c.inventory.push(dagger_note()));
+    let s = relog(&mut mud, "both@example.com");
+    mud.send(s, "read note")
+        .assert_contains("Beware the Archwraith")
+        .assert_excludes("Battered Work Slip");
+    mud.send(s, "read dagger note")
+        .assert_contains("Beware the Archwraith");
+    mud.send(s, "read paper")
+        .assert_contains("Beware the Archwraith")
+        .assert_excludes("Battered Work Slip");
+    mud.send(s, "read work slip")
+        .assert_contains("Battered Work Slip: Rebuild the Southfield Foundry");
+    mud.send(s, "read slip")
+        .assert_contains("Battered Work Slip: Rebuild the Southfield Foundry")
+        .assert_excludes("Beware the Archwraith");
+}
+
+#[test]
+fn dropped_work_slip_can_be_read_then_replaced_without_floor_copy() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "floor@example.com", "Floor");
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(s, "accept")
+        .assert_contains("Foreman Rigs nods and hands you a battered work slip.");
+    mud.send(s, "drop slip")
+        .assert_contains("battered work slip");
+    mud.send(s, "look work slip")
+        .assert_contains("grease-stained foundry work slip");
+    mud.send(s, "read work slip")
+        .assert_contains("grease-stained foundry work slip");
+    mud.send(s, "ask rigs").assert_contains(
+        "Foreman Rigs pulls a fresh work slip from his clipboard and hands it to you.",
+    );
+    mud.send(s, "inventory")
+        .assert_contains("battered work slip");
+    mud.send(s, "get slip").assert_excludes("You pick up");
+    let slips = mud
+        .saved_character("Floor")
+        .inventory
+        .iter()
+        .filter(|i| i.name == "battered work slip")
+        .count();
+    assert_eq!(slips, 1);
+}
+
+#[test]
+fn older_accepted_save_gets_slip_on_accept() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "old@example.com", "Older");
+    let s = relog_edit(&mut mud, s, "old@example.com", "Older", |c| {
+        c.game_state.insert(
+            "foundry".into(),
+            serde_json::json!({"tier": 0, "contracts_completed": 0, "quest_accepted": true}),
+        );
+        c.inventory.retain(|i| i.name != "battered work slip");
+    });
+    mud.send(s, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(s, "inventory")
+        .assert_excludes("battered work slip");
+    mud.send(s, "accept").assert_contains(
+        "Foreman Rigs pulls a fresh work slip from his clipboard and hands it to you.",
+    );
+    mud.send(s, "inventory")
+        .assert_contains("battered work slip");
+}
+
+#[test]
+fn second_player_hears_foreman_rigs_say() {
+    let mut mud = Mud::with_savage_soul();
+    let a = login(&mut mud, "heara@example.com", "Heara");
+    let b = login(&mut mud, "hearb@example.com", "Hearb");
+    mud.send(a, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(b, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    let _ = mud.recv(a);
+    let _ = mud.recv(b);
+    mud.send(a, "say what work?")
+        .assert_contains("Foreman Rigs says");
+    mud.recv(b)
+        .assert_contains("Foreman Rigs says")
+        .assert_contains("Good. Start by getting the Powered Bench back online");
+}
+
+#[test]
+fn replacement_slip_leaves_another_players_floor_slip() {
+    let mut mud = Mud::with_savage_soul();
+    let a = login(&mut mud, "ownera@example.com", "Ownera");
+    let b = login(&mut mud, "ownerb@example.com", "Ownerb");
+    mud.send(a, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(b, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(a, "accept")
+        .assert_contains("Foreman Rigs nods and hands you a battered work slip.");
+    mud.send(a, "drop slip")
+        .assert_contains("battered work slip");
+    let b = relog_edit(&mut mud, b, "ownerb@example.com", "Ownerb", |c| {
+        c.game_state.insert(
+            "foundry".into(),
+            serde_json::json!({"tier": 0, "contracts_completed": 0, "quest_accepted": true}),
+        );
+        c.inventory.retain(|i| i.name != "battered work slip");
+    });
+    mud.send(b, "goto foundry-works:foundry-concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(b, "inventory")
+        .assert_excludes("battered work slip");
+    mud.send(b, "ask rigs").assert_contains(
+        "Foreman Rigs pulls a fresh work slip from his clipboard and hands it to you.",
+    );
+    mud.send(b, "inventory")
+        .assert_contains("battered work slip");
+    mud.send(a, "get slip")
+        .assert_contains("You pick up")
+        .assert_contains("battered work slip");
 }

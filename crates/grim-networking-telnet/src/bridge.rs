@@ -163,6 +163,12 @@ pub(crate) fn send_network_commands(
                         if !text.ends_with('\n') {
                             text.push('\n');
                         }
+                        if ev.prepend_newline
+                            && !ev.text.starts_with('\n')
+                            && !text.ends_with("\n\n")
+                        {
+                            text.push('\n');
+                        }
                         text.push_str(ev.text.trim_end_matches('\n'));
                     } else {
                         pending.push((
@@ -837,6 +843,56 @@ mod tests {
             );
 
             drop(stream);
+        }
+
+        #[test]
+        fn same_tick_prepend_newline_inserts_blank_line() {
+            let mut app = App::new();
+            app.add_plugins(MinimalPlugins);
+            add_messages(&mut app);
+            let (tx, mut rx) = tokio::sync::mpsc::channel(32);
+            let (_events_tx, events_rx) = std_mpsc::channel();
+            app.insert_resource(NetworkBridge {
+                to_network: tx,
+                from_network: Arc::new(Mutex::new(events_rx)),
+            });
+            app.add_systems(Update, send_network_commands);
+            let connection = app
+                .world_mut()
+                .spawn(Connection {
+                    id: 1,
+                    addr: "127.0.0.1:1".parse().unwrap(),
+                    echo_hidden: false,
+                })
+                .id();
+            let mut client = Client::new(connection);
+            client.state = ClientState::InGame;
+            app.world_mut().spawn(client);
+            app.world_mut().write_message(ConnectionOutput {
+                connection,
+                text: "You say 'hello'\n".into(),
+                echo: None,
+                prepend_newline: true,
+            });
+            app.world_mut().write_message(ConnectionOutput {
+                connection,
+                text: "Foreman Rigs nods.\n".into(),
+                echo: None,
+                prepend_newline: true,
+            });
+            app.update();
+            let NetworkCommand::Send { text, .. } = rx.try_recv().unwrap() else {
+                panic!("expected batched send");
+            };
+            assert!(
+                text.contains("You say 'hello'\r\n\r\nForeman Rigs nods."),
+                "same-tick prepend_newline messages need a blank line, got: {text:?}"
+            );
+            assert_eq!(
+                text.matches("> ").count(),
+                1,
+                "batched output should keep a single prompt, got: {text:?}"
+            );
         }
 
         #[test]
