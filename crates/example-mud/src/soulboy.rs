@@ -11,10 +11,17 @@ mod search;
 mod terrain;
 
 pub(crate) use autowalk::{cancel, start as start_walk, AutoWalks};
-pub(crate) use pace::tick;
+pub(crate) use pace::{revoke_cancel_input, tick};
 pub(crate) use routing::route_map;
 pub(crate) use search::{search, SearchOutcome};
 pub use terrain::RoomTerrain;
+
+pub(crate) fn guard_revoked_move(mut walk: On<grim::AttemptWalk>, mut walks: ResMut<AutoWalks>) {
+    if walks.consume_revoked(walk.actor, walk.room, walk.direction) {
+        walk.event_mut().denied = true;
+        walks.clear_pending(walk.actor);
+    }
+}
 
 pub(crate) fn reply(world: &mut World, actor: Entity, text: impl Into<String>) {
     world.write_message(InfoMessage {
@@ -84,10 +91,16 @@ fn blocked_note(name: &str, terrain: RoomTerrain, reachable: bool) -> Option<Str
 
 fn show_find(world: &mut World, actor: Entity, query: &str) -> Result<(), String> {
     need_soulboy(world, actor)?;
+    if search::query_over_limit(query) {
+        return Err(search::QUERY_TOO_LONG.into());
+    }
     let start = world
         .get::<InRoom>(actor)
         .map(|r| r.room)
         .ok_or("You are nowhere.")?;
+    if !search::any_match(world, query) {
+        return Err(format!("Soulboy found no match for '{query}'."));
+    }
     let routes = route_map(world, actor, start);
     match search(world, query, &routes) {
         SearchOutcome::NotFound => Err(format!("Soulboy found no match for '{query}'.")),

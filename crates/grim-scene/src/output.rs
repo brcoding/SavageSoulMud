@@ -129,11 +129,11 @@ pub(crate) fn format_output(
             );
         }
     }
-    // Causal order, not arrival order: attempt-phase speech (channel) and
-    // direct lines (info) are written before the movement system writes the
-    // arrival description, so they render first — a farewell precedes the new
-    // room, never dangles after it. Cross-actor simultaneity stays
-    // arbitrary-but-deterministic; same-tick causality is what we keep.
+    // Causal order: info echoes and emotes render before same-tick channel
+    // speech, then look and movement. A farewell still precedes the new room.
+    for ev in info_events.read() {
+        emit_info(ev, &room_occupants, &mut outputs);
+    }
     for ev in channel_events.read() {
         emit_channel(
             ev,
@@ -144,9 +144,6 @@ pub(crate) fn format_output(
             &characters,
             &mut outputs,
         );
-    }
-    for ev in info_events.read() {
-        emit_info(ev, &room_occupants, &mut outputs);
     }
     for ev in look_room_events.read() {
         emit_look_room(

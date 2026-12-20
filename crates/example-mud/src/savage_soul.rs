@@ -104,6 +104,11 @@ impl Plugin for SavageSoulPlugin {
         crate::trainer_ai::register(app);
         app.init_resource::<crate::morlock::Progress>();
         app.add_observer(crate::gate::guard);
+        app.add_observer(crate::soulboy::guard_revoked_move);
+        app.add_systems(
+            Update,
+            crate::soulboy::revoke_cancel_input.before(grim::ActorSystems::Move),
+        );
         app.insert_resource(Dice)
             .insert_resource(EquipmentCatalog(catalog))
             .init_resource::<Battles>()
@@ -111,6 +116,7 @@ impl Plugin for SavageSoulPlugin {
             .init_resource::<crate::royal_oak::Progress>()
             .init_resource::<crate::foundry::NodeCooldowns>()
             .init_resource::<crate::soulboy::AutoWalks>()
+            .init_resource::<crate::foundry::FoundryVisits>()
             .add_systems(
                 Update,
                 (
@@ -121,6 +127,8 @@ impl Plugin for SavageSoulPlugin {
                     tick_conditions,
                     crate::desk::tick_venom,
                     crate::royal_oak::tick,
+                    crate::foundry::tick,
+                    crate::foundry::on_say,
                     crate::conditions::tick,
                     crate::population::tick,
                     crate::medical::tick,

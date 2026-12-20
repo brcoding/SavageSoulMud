@@ -9,7 +9,7 @@ use grim::{
 };
 use std::collections::HashMap;
 mod dialogue;
-pub(crate) use dialogue::ask;
+pub(crate) use dialogue::{ask, route_tell};
 
 const QUEST: &str = "Savior of Royal Oak";
 #[derive(Resource, Default)]

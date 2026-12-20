@@ -5,6 +5,13 @@ use bevy::prelude::*;
 use grim::components::Name as GrimName;
 use grim::{Area, Creature, InRoom, Room};
 
+pub(crate) const QUERY_TOO_LONG: &str = "Keep location queries under 64 characters.";
+
+pub(crate) fn query_over_limit(query: &str) -> bool {
+    let n = normalize(query);
+    n.chars().count() > 64 || n.split_whitespace().count() > 8
+}
+
 #[derive(Debug)]
 pub(crate) enum SearchOutcome {
     Found {
@@ -78,6 +85,14 @@ fn prefix_tokens(query: &str, cand: &str) -> bool {
     !q.is_empty() && q.iter().all(|qt| c.iter().any(|cw| cw.starts_with(qt)))
 }
 
+fn damerau_within(a: &str, b: &str, max_edits: usize) -> Option<usize> {
+    if a.chars().count().abs_diff(b.chars().count()) > max_edits {
+        return None;
+    }
+    let d = damerau(a, b);
+    (d <= max_edits).then_some(d)
+}
+
 fn fuzzy_tokens(query: &str, cand: &str) -> Option<usize> {
     let q = words(query);
     let c = words(cand);
@@ -87,10 +102,10 @@ fn fuzzy_tokens(query: &str, cand: &str) -> Option<usize> {
     let mut cost = 0;
     for qt in q {
         let budget = token_budget(qt.len());
-        let best = c.iter().map(|cw| damerau(qt, cw)).min()?;
-        if best > budget {
-            return None;
-        }
+        let best = c
+            .iter()
+            .filter_map(|cw| damerau_within(qt, cw, budget))
+            .min()?;
         cost += best;
     }
     Some(cost)
@@ -107,10 +122,14 @@ fn whole_fuzzy(query: &str, cand: &str) -> Option<usize> {
     let nc = normalize(cand);
     let compact_q: String = nq.chars().filter(|c| !c.is_whitespace()).collect();
     let compact_c: String = nc.chars().filter(|c| !c.is_whitespace()).collect();
-    let d1 = damerau(&nq, &nc);
-    let d2 = damerau(&compact_q, &compact_c);
-    let d = d1.min(d2);
-    (d <= budget).then_some(d)
+    let d1 = damerau_within(&nq, &nc, budget);
+    let d2 = damerau_within(&compact_q, &compact_c, budget);
+    match (d1, d2) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (Some(a), None) => Some(a),
+        (None, Some(b)) => Some(b),
+        (None, None) => None,
+    }
 }
 
 fn short_query(query: &str) -> bool {
@@ -170,7 +189,7 @@ fn rank_key(h: &Hit) -> (u8, bool, usize, bool, bool, u32, usize, String) {
     )
 }
 
-fn room_hits(world: &mut World, query: &str, routes: &RouteMap) -> Vec<Hit> {
+fn room_hits(world: &mut World, query: &str) -> Vec<Hit> {
     let mut hits = Vec::new();
     let rooms: Vec<(Entity, String, String, Entity)> = world
         .query::<(Entity, &Room)>()
@@ -209,7 +228,6 @@ fn room_hits(world: &mut World, query: &str, routes: &RouteMap) -> Vec<Hit> {
             continue;
         };
         let terrain = room_terrain(world, entity);
-        let route_cost = routes.cost(entity).unwrap_or(u32::MAX);
         hits.push(Hit {
             room: entity,
             display_name: name.clone(),
@@ -219,15 +237,15 @@ fn room_hits(world: &mut World, query: &str, routes: &RouteMap) -> Vec<Hit> {
             is_npc: false,
             edit_cost,
             blocked: matches!(terrain, RoomTerrain::Water | RoomTerrain::Impassable),
-            unreachable: route_cost == u32::MAX && entity != routes.start,
-            route_cost,
+            unreachable: false,
+            route_cost: 0,
             name_len: name.len(),
         });
     }
     hits
 }
 
-fn npc_hits(world: &mut World, query: &str, routes: &RouteMap) -> Vec<Hit> {
+fn npc_hits(world: &mut World, query: &str) -> Vec<Hit> {
     let npcs: Vec<(String, Entity)> = world
         .query_filtered::<(
             &GrimName,
@@ -253,7 +271,6 @@ fn npc_hits(world: &mut World, query: &str, routes: &RouteMap) -> Vec<Hit> {
             .map(|a| a.name.clone())
             .unwrap_or_default();
         let terrain = room_terrain(world, room);
-        let route_cost = routes.cost(room).unwrap_or(u32::MAX);
         hits.push(Hit {
             room,
             display_name: name.clone(),
@@ -263,18 +280,37 @@ fn npc_hits(world: &mut World, query: &str, routes: &RouteMap) -> Vec<Hit> {
             is_npc: true,
             edit_cost,
             blocked: matches!(terrain, RoomTerrain::Water | RoomTerrain::Impassable),
-            unreachable: route_cost == u32::MAX && room != routes.start,
-            route_cost,
+            unreachable: false,
+            route_cost: 0,
             name_len: name.len(),
         });
     }
     hits
 }
 
+fn apply_routes(hits: &mut [Hit], routes: &RouteMap) {
+    for hit in hits {
+        let route_cost = routes.cost(hit.room).unwrap_or(u32::MAX);
+        hit.route_cost = route_cost;
+        hit.unreachable = route_cost == u32::MAX && hit.room != routes.start;
+    }
+}
+
+pub(crate) fn any_match(world: &mut World, query: &str) -> bool {
+    if query_over_limit(query) {
+        return false;
+    }
+    !room_hits(world, query).is_empty() || !npc_hits(world, query).is_empty()
+}
+
 /// Find the best room or NPC destination for `query`.
 pub(crate) fn search(world: &mut World, query: &str, routes: &RouteMap) -> SearchOutcome {
-    let mut hits = room_hits(world, query, routes);
-    hits.extend(npc_hits(world, query, routes));
+    if query_over_limit(query) {
+        return SearchOutcome::NotFound;
+    }
+    let mut hits = room_hits(world, query);
+    hits.extend(npc_hits(world, query));
+    apply_routes(&mut hits, routes);
     hits.sort_by_key(rank_key);
     let Some(best) = hits.first() else {
         return SearchOutcome::NotFound;
@@ -470,5 +506,33 @@ mod tests {
             search(&mut world, "E", &routes),
             SearchOutcome::Found { room, .. } if room == named
         ));
+    }
+
+    #[test]
+    fn rejects_overlong_queries_without_matching() {
+        let long = "a".repeat(65);
+        assert!(query_over_limit(&long));
+        assert!(query_over_limit(
+            "one two three four five six seven eight nine"
+        ));
+        assert!(!query_over_limit("foundry concourse"));
+        let mut world = World::new();
+        let area = spawn_area(&mut world);
+        let conc = spawn_room(&mut world, area, "foundry-concourse", "Foundry Concourse");
+        let actor = world.spawn_empty().id();
+        let routes = route_map(&mut world, actor, conc);
+        assert!(matches!(
+            search(&mut world, &long, &routes),
+            SearchOutcome::NotFound
+        ));
+        assert!(matches!(
+            search(
+                &mut world,
+                "one two three four five six seven eight nine",
+                &routes
+            ),
+            SearchOutcome::NotFound
+        ));
+        assert!(!any_match(&mut world, &long));
     }
 }

@@ -12,15 +12,7 @@ pub enum RoomTerrain {
     Impassable,
 }
 
-const IMPASSABLE: &[&str] = &[
-    "bottomless chasm",
-    "sheer cliff",
-    "molten lava",
-    "lava pool",
-    "magma",
-    "impassable",
-    "endless void",
-];
+const IMPASSABLE: &[&str] = &["molten lava", "lava pool", "impassable"];
 const WATER_DESC: &[&str] = &[
     "surface of the water",
     "underwater",
@@ -29,6 +21,7 @@ const WATER_DESC: &[&str] = &[
     "open water",
     "treading water",
     "swim across",
+    "muck filled lake",
 ];
 const DRY: &[&str] = &[
     "dock",
@@ -58,9 +51,35 @@ const ROUGH: &[&str] = &[
     "sludge",
     "pit of spiders",
 ];
+const ROUGH_SLUG: &[&str] = &["marsh", "swamp", "bog", "sewer", "sludge"];
 
-fn has_any(text: &str, words: &[&str]) -> bool {
-    words.iter().any(|w| text.contains(w))
+fn ascii_words(text: &str) -> String {
+    let mut out = String::new();
+    let mut space = true;
+    for c in text.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+            space = false;
+        } else if !space {
+            out.push(' ');
+            space = true;
+        }
+    }
+    out.trim().to_string()
+}
+
+fn has_phrase(text: &str, cue: &str) -> bool {
+    let hay = format!(" {} ", ascii_words(text));
+    let needle = format!(" {} ", ascii_words(cue));
+    needle.len() > 2 && hay.contains(&needle)
+}
+
+fn has_any_phrase(text: &str, cues: &[&str]) -> bool {
+    cues.iter().any(|c| has_phrase(text, c))
+}
+
+fn has_any_sub(text: &str, cues: &[&str]) -> bool {
+    cues.iter().any(|c| text.contains(c))
 }
 
 /// Classify a room. Explicit tags win, then water, rough, and impassable cues.
@@ -71,14 +90,17 @@ pub fn classify_room(room: &Room, explicit: Option<&RoomTerrain>) -> RoomTerrain
     let slug = room.friendly_id.to_lowercase();
     let name = room.name.to_lowercase();
     let desc = room.description.to_lowercase();
-    if has_any(&desc, IMPASSABLE) {
+    if has_any_phrase(&desc, IMPASSABLE) || has_any_phrase(&name, IMPASSABLE) {
         return RoomTerrain::Impassable;
     }
-    let dry = has_any(&slug, DRY) || has_any(&name, DRY);
-    if !dry && (slug.contains("water") || has_any(&desc, WATER_DESC)) {
+    let dry = has_any_sub(&slug, DRY) || has_any_phrase(&name, DRY);
+    if !dry && has_any_phrase(&desc, WATER_DESC) {
         return RoomTerrain::Water;
     }
-    if has_any(&desc, ROUGH) || has_any(&slug, ROUGH) || has_any(&name, ROUGH) {
+    if has_any_phrase(&desc, ROUGH)
+        || has_any_phrase(&name, ROUGH)
+        || has_any_sub(&slug, ROUGH_SLUG)
+    {
         return RoomTerrain::Rough;
     }
     RoomTerrain::Normal
@@ -135,5 +157,42 @@ mod tests {
         );
         let lava = room("pit", "Cave", "A pool of molten lava blocks the way.");
         assert_eq!(classify_room(&lava, None), RoomTerrain::Impassable);
+    }
+
+    #[test]
+    fn rejects_terrain_false_positives() {
+        let mill = room("watermill", "Watermill", "A dry mill with a wooden wheel.");
+        assert_eq!(classify_room(&mill, None), RoomTerrain::Normal);
+        let garden = room(
+            "garden",
+            "Placid Garden",
+            "You admire the placid pool and boggle at the flowers.",
+        );
+        assert_eq!(classify_room(&garden, None), RoomTerrain::Normal);
+        let cliff = room(
+            "ridgepath",
+            "Ridge Path",
+            "A sheer cliff rises in the distance.",
+        );
+        assert_eq!(classify_room(&cliff, None), RoomTerrain::Normal);
+        let tagged = room("pit", "Cave", "A dry cave.");
+        assert_eq!(
+            classify_room(&tagged, Some(&RoomTerrain::Impassable)),
+            RoomTerrain::Impassable
+        );
+        let lava = room("pit", "Cave", "A pool of molten lava blocks the way.");
+        assert_eq!(classify_room(&lava, None), RoomTerrain::Impassable);
+        let lake = room(
+            "morlocklakewater02",
+            "South Tully Lake",
+            "The surface of the water bubbles with an unusual green hue.",
+        );
+        assert_eq!(classify_room(&lake, None), RoomTerrain::Water);
+        let marsh = room(
+            "zombiemarsh01",
+            "Misty Ruins",
+            "Mist rises up like a wall in all directions.",
+        );
+        assert_eq!(classify_room(&marsh, None), RoomTerrain::Rough);
     }
 }

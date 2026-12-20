@@ -316,6 +316,35 @@ impl Mud {
         self.collect_new(session.conn)
     }
 
+    /// Advance a single frame.
+    pub fn tick_once(&mut self) {
+        self.tick();
+    }
+
+    /// Direction of a queued `Move` still waiting in `EngineCommand`, if any.
+    pub fn queued_move_dir(&mut self) -> Option<&'static str> {
+        let msgs = self
+            .app
+            .world()
+            .resource::<Messages<grim::events::EngineCommand>>();
+        let mut cursor = msgs.get_cursor();
+        cursor.read(msgs).find_map(|m| match m.command {
+            grim::events::Command::Move { direction } => Some(match direction {
+                grim::Cardinal::North => "north",
+                grim::Cardinal::East => "east",
+                grim::Cardinal::South => "south",
+                grim::Cardinal::West => "west",
+                grim::Cardinal::Up => "up",
+                grim::Cardinal::Down => "down",
+                grim::Cardinal::Northeast => "northeast",
+                grim::Cardinal::Northwest => "northwest",
+                grim::Cardinal::Southeast => "southeast",
+                grim::Cardinal::Southwest => "southwest",
+            }),
+            _ => None,
+        })
+    }
+
     /// Drop the connection (as a socket close would), triggering save-on-disconnect.
     pub fn disconnect(&mut self, session: Session) {
         self.app.world_mut().write_message(ConnectionClosed {
@@ -469,6 +498,38 @@ impl Mud {
             let (_, new_actor, new_ch) = stored.into_components();
             *actor = new_actor;
             *ch = new_ch;
+        }
+    }
+
+    /// Move a named actor into the room occupied by `host`.
+    pub fn move_named_to_room_of(&mut self, name: &str, host: &str) {
+        let room = {
+            let mut q = self.app.world_mut().query::<(&GrimName, &InRoom)>();
+            q.iter(self.app.world())
+                .find(|(n, _)| n.0 == host)
+                .map(|(_, loc)| loc.room)
+                .expect("host room")
+        };
+        let mut q = self.app.world_mut().query::<(&GrimName, &mut InRoom)>();
+        let world = self.app.world_mut();
+        if let Some((_, mut loc)) = q.iter_mut(world).find(|(n, _)| n.0 == name) {
+            loc.room = room;
+        }
+    }
+
+    /// Mutate live Savage Soul data for a named player or creature.
+    pub fn edit_soul(
+        &mut self,
+        name: &str,
+        edit: impl FnOnce(&mut example_mud::savage_rules::SoulData),
+    ) {
+        let mut q = self
+            .app
+            .world_mut()
+            .query::<(&GrimName, &mut example_mud::savage_rules::SoulData)>();
+        let world = self.app.world_mut();
+        if let Some((_, mut soul)) = q.iter_mut(world).find(|(n, _)| n.0 == name) {
+            edit(&mut soul);
         }
     }
 

@@ -1,4 +1,4 @@
-use super::search::{search, SearchOutcome};
+use super::search::{query_over_limit, search, SearchOutcome, QUERY_TOO_LONG};
 use super::terrain::RoomTerrain;
 use super::{dir_list, has_soulboy, reply, route_map};
 use bevy::prelude::*;
@@ -27,10 +27,83 @@ pub(super) struct AutoWalk {
     pub awaiting: Option<PendingStep>,
     pub self_commands: Vec<SelfCmd>,
     pub armed: bool,
+    pub in_flight_move: Option<(Entity, Cardinal)>,
+    pub paused: bool,
+    pub paused_at: f64,
+}
+
+struct Revoked {
+    from: Entity,
+    dir: Cardinal,
+    tick: u64,
 }
 
 #[derive(Resource, Default)]
-pub(crate) struct AutoWalks(pub(super) HashMap<Entity, AutoWalk>);
+pub(crate) struct AutoWalks {
+    pub(super) walks: HashMap<Entity, AutoWalk>,
+    revoked_moves: HashMap<Entity, Vec<Revoked>>,
+    tick: u64,
+}
+
+impl AutoWalks {
+    pub(crate) fn consume_revoked(&mut self, actor: Entity, room: Entity, dir: Cardinal) -> bool {
+        let Some(list) = self.revoked_moves.get_mut(&actor) else {
+            return false;
+        };
+        let Some(i) = list.iter().position(|r| r.from == room && r.dir == dir) else {
+            return false;
+        };
+        list.remove(i);
+        if list.is_empty() {
+            self.revoked_moves.remove(&actor);
+        }
+        true
+    }
+
+    pub(super) fn expire_revoked(&mut self) {
+        let tick = self.tick;
+        self.revoked_moves.retain(|_, list| {
+            list.retain(|r| r.tick >= tick);
+            !list.is_empty()
+        });
+    }
+
+    pub(super) fn bump_tick(&mut self) {
+        self.tick = self.tick.saturating_add(1);
+    }
+
+    pub(super) fn revoke_in_flight(&mut self, actor: Entity) {
+        let tick = self.tick;
+        let Some(walk) = self.walks.get_mut(&actor) else {
+            return;
+        };
+        let Some((from, dir)) = walk.in_flight_move.take() else {
+            return;
+        };
+        self.revoked_moves
+            .entry(actor)
+            .or_default()
+            .push(Revoked { from, dir, tick });
+    }
+
+    pub(crate) fn clear_pending(&mut self, actor: Entity) {
+        if let Some(walk) = self.walks.get_mut(&actor) {
+            walk.awaiting = None;
+            walk.in_flight_move = None;
+        }
+    }
+
+    pub(super) fn pause_for_cancel(&mut self, actor: Entity, now: f64) {
+        self.revoke_in_flight(actor);
+        if let Some(walk) = self.walks.get_mut(&actor) {
+            walk.awaiting = None;
+            walk.in_flight_move = None;
+            walk.paused = true;
+            walk.paused_at = now;
+        }
+    }
+}
+
 pub(super) fn now(world: &World) -> f64 {
     world.resource::<Time>().elapsed_secs_f64()
 }
@@ -42,18 +115,26 @@ pub(super) fn visible_closed_door(world: &World, room: Entity, dir: Cardinal) ->
         .is_some_and(|door| !door.hidden && !door.open)
 }
 
-pub(super) fn stop_with(world: &mut World, actor: Entity, text: &str) {
+pub(super) fn drop_walk(world: &mut World, actor: Entity) {
     if let Some(mut walks) = world.get_resource_mut::<AutoWalks>() {
-        walks.0.remove(&actor);
+        walks.revoke_in_flight(actor);
+        walks.walks.remove(&actor);
     }
+}
+
+pub(super) fn stop_with(world: &mut World, actor: Entity, text: &str) {
+    drop_walk(world, actor);
     reply(world, actor, text);
 }
 
 /// Cancel auto-walk. Returns true when a walk was active.
 pub(crate) fn cancel(world: &mut World, actor: Entity, notify: bool) -> bool {
     let active = world
-        .get_resource_mut::<AutoWalks>()
-        .is_some_and(|mut w| w.0.remove(&actor).is_some());
+        .get_resource::<AutoWalks>()
+        .is_some_and(|w| w.walks.contains_key(&actor));
+    if active {
+        drop_walk(world, actor);
+    }
     if active && notify {
         reply(world, actor, "Soulboy stops auto-walk.");
     }
@@ -86,7 +167,7 @@ pub(super) fn can_walk(world: &World, actor: Entity) -> Result<(), &'static str>
     }
 }
 
-pub(crate) fn start(world: &mut World, actor: Entity, query: &str) -> Result<(), String> {
+fn walk_ready(world: &mut World, actor: Entity) -> Result<Entity, String> {
     if !has_soulboy(world, actor) {
         return Err("You need a Soulboy. Visit Nurse Sue in the medical center hub.".into());
     }
@@ -105,85 +186,112 @@ pub(crate) fn start(world: &mut World, actor: Entity, query: &str) -> Result<(),
     {
         return Err("You cannot move right now.".into());
     }
-    let start_room = world
+    world
         .get::<InRoom>(actor)
         .map(|r| r.room)
-        .ok_or("You are nowhere.")?;
+        .ok_or_else(|| "You are nowhere.".into())
+}
+
+pub(crate) fn start(world: &mut World, actor: Entity, query: &str) -> Result<(), String> {
+    if query_over_limit(query) {
+        return Err(QUERY_TOO_LONG.into());
+    }
+    let start_room = walk_ready(world, actor)?;
+    if !super::search::any_match(world, query) {
+        return Err(format!("Soulboy found no match for '{query}'."));
+    }
     let routes = route_map(world, actor, start_room);
     match search(world, query, &routes) {
         SearchOutcome::NotFound => Err(format!("Soulboy found no match for '{query}'.")),
-        SearchOutcome::Found {
-            room,
-            display_name,
-            area_name,
-            fuzzy,
-            route,
-            terrain,
-            ..
-        } => {
-            if room == start_room {
-                cancel(world, actor, false);
-                reply(
-                    world,
-                    actor,
-                    format!("Soulboy chimes: you are already at {display_name}."),
-                );
-                return Ok(());
-            }
-            if matches!(terrain, RoomTerrain::Water | RoomTerrain::Impassable) {
-                cancel(world, actor, false);
-                reply(
-                    world,
-                    actor,
-                    format!(
-                        "Soulboy found {display_name}, but will not route into water or impassable terrain."
-                    ),
-                );
-                return Ok(());
-            }
-            let Some(steps) = route.filter(|s| !s.is_empty()) else {
-                cancel(world, actor, false);
-                reply(
-                    world,
-                    actor,
-                    format!(
-                        "Soulboy found {display_name}, but no passable route is available from here."
-                    ),
-                );
-                return Ok(());
-            };
-            let mut lines = Vec::new();
-            if fuzzy {
-                lines.push(format!(
-                    "Soulboy matched '{query}' to {display_name} ({area_name})."
-                ));
-            }
-            lines.push(format!(
-                "Soulboy plots a route to {display_name} ({} steps: {}). Walking... Use 'stop' or move to cancel.",
-                steps.len(),
-                dir_list(&steps)
-            ));
-            reply(world, actor, lines.join("\n"));
-            let started = now(world) + STEP_INTERVAL_SECS;
-            let carried = world
-                .resource::<AutoWalks>()
-                .0
-                .get(&actor)
-                .map(|w| w.self_commands.clone())
-                .unwrap_or_default();
-            world.resource_mut::<AutoWalks>().0.insert(
-                actor,
-                AutoWalk {
-                    destination: room,
-                    destination_name: display_name,
-                    steps: steps.into(),
-                    next_step_at: started,
-                    awaiting: None,
-                    self_commands: carried,
-                    armed: false,
-                },
-            );
-            Ok(())
-        }
+        found => finish_start(world, actor, query, start_room, found),
     }
+}
+
+fn finish_start(
+    world: &mut World,
+    actor: Entity,
+    query: &str,
+    start_room: Entity,
+    found: SearchOutcome,
+) -> Result<(), String> {
+    let SearchOutcome::Found {
+        room,
+        display_name,
+        area_name,
+        fuzzy,
+        route,
+        terrain,
+        ..
+    } = found
+    else {
+        return Err(format!("Soulboy found no match for '{query}'."));
+    };
+    if room == start_room {
+        cancel(world, actor, false);
+        reply(
+            world,
+            actor,
+            format!("Soulboy chimes: you are already at {display_name}."),
+        );
+        return Ok(());
+    }
+    if matches!(terrain, RoomTerrain::Water | RoomTerrain::Impassable) {
+        cancel(world, actor, false);
+        reply(
+            world,
+            actor,
+            format!(
+                "Soulboy found {display_name}, but will not route into water or impassable terrain."
+            ),
+        );
+        return Ok(());
+    }
+    let Some(steps) = route.filter(|s| !s.is_empty()) else {
+        cancel(world, actor, false);
+        reply(
+            world,
+            actor,
+            format!("Soulboy found {display_name}, but no passable route is available from here."),
+        );
+        return Ok(());
+    };
+    let mut lines = Vec::new();
+    if fuzzy {
+        lines.push(format!(
+            "Soulboy matched '{query}' to {display_name} ({area_name})."
+        ));
+    }
+    lines.push(format!(
+        "Soulboy plots a route to {display_name} ({} steps: {}). Walking... Use 'stop' or move to cancel.",
+        steps.len(),
+        dir_list(&steps)
+    ));
+    reply(world, actor, lines.join("\n"));
+    let started = now(world) + STEP_INTERVAL_SECS;
+    let carried = world
+        .resource::<AutoWalks>()
+        .walks
+        .get(&actor)
+        .map(|w| w.self_commands.clone())
+        .unwrap_or_default();
+    if world.resource::<AutoWalks>().walks.contains_key(&actor) {
+        let mut walks = world.resource_mut::<AutoWalks>();
+        walks.revoke_in_flight(actor);
+    }
+    world.resource_mut::<AutoWalks>().walks.insert(
+        actor,
+        AutoWalk {
+            destination: room,
+            destination_name: display_name,
+            steps: steps.into(),
+            next_step_at: started,
+            awaiting: None,
+            self_commands: carried,
+            armed: false,
+            in_flight_move: None,
+            paused: false,
+            paused_at: 0.0,
+        },
+    );
+    Ok(())
 }

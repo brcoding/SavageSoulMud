@@ -354,7 +354,12 @@ pub(crate) fn register(app: &mut App) {
     app.add_message::<EngineCommand>()
         .add_message::<InfoMessage>()
         .init_resource::<PendingFacts>()
-        .add_systems(Update, (handle_move, fire_pending_facts).chain());
+        .add_systems(
+            Update,
+            (handle_move, fire_pending_facts)
+                .chain()
+                .in_set(crate::plugin::ActorSystems::Move),
+        );
     app.add_systems(Update, handle_goto);
 }
 

@@ -209,13 +209,13 @@
       "credits": 300,
       "quest_points": 5,
       "quest_name": null,
-      "unlock_summary": "Unlocks Tier 1 recipes: steel billets, copper coils, power drill, arc welder, rotary saw, and starter Foundry gear.",
-      "stage_title": "Stage 1 of 3: Powered Bench",
-      "summary": "Gather yard salvage, craft Powered Bench parts, and deliver them at the HUB console.",
+      "unlock_summary": "\n{yUnlocks Tier 1 recipes{x: steel billets, copper coils, power drill, arc welder, rotary saw, and starter Foundry gear.",
+      "stage_title": "\nStage 1 of 3: Powered Bench\n",
+      "summary": "{WGather yard salvage, craft Powered Bench parts, and deliver them{x at the {bHUB console{x.\n",
       "goals": [
         {
-          "text": "Acquire a starter tool (buy from Quartermaster Wren or craft at the Work Bench)",
-          "location": "Foundry Supply Crib (south from Concourse) or Work Bench (Foundry Concourse)",
+          "text": "{WAcquire a starter tool{x (buy from Quartermaster Wren or craft at the Work Bench)",
+          "location": "{bFoundry Supply Crib{x (south from Concourse) or {bWork Bench{x (Foundry Concourse)\n",
           "check": {
             "kind": "carried_any",
             "items": [
@@ -227,8 +227,8 @@
           }
         },
         {
-          "text": "Craft 4 iron plates (gather scrap iron north, coal north then west, smelt iron ingots at Work Bench)",
-          "location": "Outer Salvage Yard (north), Collapsed Scrap Heap (north, west), Work Bench (Foundry Concourse)",
+          "text": "{WCraft 4 iron plates{x (gather scrap iron north, coal north then west, smelt iron ingots at Work Bench)",
+          "location": "{bOuter Salvage Yard{x (north), {bCollapsed Scrap Heap{x (north, west), {bWork Bench{x (Foundry Concourse)\n",
           "check": {
             "kind": "deliverable",
             "item": "iron-plate",
@@ -236,8 +236,8 @@
           }
         },
         {
-          "text": "Craft 2 gear assemblies (gather raw copper north then east, make copper wire at Work Bench, or reduce scrap skitterer corpses)",
-          "location": "Exposed Copper Cut (north, east) and Work Bench (Foundry Concourse)",
+          "text": "{WCraft 2 gear assemblies{x (gather raw copper north then east, make copper wire at Work Bench, or reduce scrap skitterer corpses)",
+          "location": "{bExposed Copper Cut{x (north, east) and {bWork Bench{x (Foundry Concourse)\n",
           "check": {
             "kind": "deliverable",
             "item": "gear-assembly",
@@ -245,8 +245,8 @@
           }
         },
         {
-          "text": "Craft 2 smelter cores (gather rough timber north then north, make lumber planks, combine with iron plates and coal)",
-          "location": "Shattered Timber Yard (north, north) and Work Bench (Foundry Concourse)",
+          "text": "{WCraft 2 smelter cores{x (gather rough timber north then north, make lumber planks, combine with iron plates and coal)",
+          "location": "{bShattered Timber Yard{x (north, north) and {bWork Bench{x (Foundry Concourse)\n",
           "check": {
             "kind": "deliverable",
             "item": "smelter-core",
@@ -256,37 +256,37 @@
       ],
       "locations": [
         {
-          "place": "Foundry Gate",
+          "place": "{bFoundry Gate{x",
           "directions": "west of East Southfield",
-          "details": "Notice board for this quest. Use accept here."
+          "details": "Help-wanted posting. Foreman Rigs is west in Foundry Concourse."
         },
         {
-          "place": "Foundry Concourse",
+          "place": "{bFoundry Concourse{x",
           "directions": "west from Foundry Gate",
           "details": "Work Bench, HUB Milestone Console, and Foreman Rigs. Deliver here."
         },
         {
-          "place": "Foundry Supply Crib",
+          "place": "{bFoundry Supply Crib{x",
           "directions": "south from Concourse",
           "details": "Quartermaster Wren sells starter tools."
         },
         {
-          "place": "Outer Salvage Yard",
+          "place": "{bOuter Salvage Yard{x",
           "directions": "north from Concourse",
           "details": "Rusted hull pile and scrap skitterers."
         },
         {
-          "place": "Collapsed Scrap Heap",
+          "place": "{bCollapsed Scrap Heap{x",
           "directions": "north, west from Concourse",
           "details": "Coal and slag seam. Rust crawlers."
         },
         {
-          "place": "Exposed Copper Cut",
+          "place": "{bExposed Copper Cut{x",
           "directions": "north, east from Concourse",
           "details": "Green copper vein. Copper beetles."
         },
         {
-          "place": "Shattered Timber Yard",
+          "place": "{bShattered Timber Yard{x",
           "directions": "north, north from Concourse",
           "details": "Seasoned beam stack. Splinter hounds."
         }
@@ -508,7 +508,7 @@
   },
   "quest": {
     "title": "Rebuild the Southfield Foundry",
-    "giver_location": "Foundry Gate (west of East Southfield) or Foreman Rigs in Foundry Concourse",
-    "intro": "Foreman Rigs needs a reliable hand to restore the Southfield Foundry Works across three stages. Gather raw salvage from the yards and quarry, craft parts at the workstations, and deliver each stage at the HUB Milestone Console in Foundry Concourse."
+    "giver_location": "Foreman Rigs in Foundry Concourse (west from East Southfield, through Foundry Gate)",
+    "intro": "Foreman Rigs in Foundry Concourse needs a reliable hand to restore the Southfield Foundry Works. Talk to him to start, then gather salvage, craft parts, and deliver each stage at the HUB Milestone Console."
   }
 }

@@ -87,23 +87,39 @@ pub(crate) fn register(app: &mut App) {
     registry.replace("read", |rest| {
         (!rest.is_empty()).then(|| look(rest)).flatten()
     });
-    registry.replace("get", |rest| {
-        if rest.is_empty() {
-            return None;
-        }
-        Some(if rest.to_ascii_lowercase().contains(" from ") {
-            Command::SavageSoul {
-                verb: "get_from".into(),
-                arg: rest.into(),
-            }
-        } else {
-            Command::Get {
-                target: rest.into(),
-            }
-        })
-    });
+    registry.replace("get", get);
     registry.replace("open", |rest| door(rest, true));
     registry.replace("close", |rest| door(rest, false));
+    registry.replace("tell", tell);
+    registry.replace("whisper", tell);
+}
+
+fn get(rest: &str) -> Option<Command> {
+    if rest.is_empty() {
+        return None;
+    }
+    Some(if rest.to_ascii_lowercase().contains(" from ") {
+        Command::SavageSoul {
+            verb: "get_from".into(),
+            arg: rest.into(),
+        }
+    } else {
+        Command::Get {
+            target: rest.into(),
+        }
+    })
+}
+
+fn tell(rest: &str) -> Option<Command> {
+    let rest = rest.trim();
+    let (target, text) = rest.split_once(' ')?;
+    if target.trim().is_empty() || text.trim().is_empty() {
+        return None;
+    }
+    Some(Command::SavageSoul {
+        verb: "tell".into(),
+        arg: rest.into(),
+    })
 }
 
 fn register_words(registry: &mut CommandRegistry<Command>, words: &[&str]) {
@@ -136,14 +152,14 @@ fn look(rest: &str) -> Option<Command> {
                 verb: "inspect".into(),
                 arg: lower,
             }
+        } else if ["work slip", "battered work slip"].contains(&lower.as_str()) {
+            Command::SavageSoul {
+                verb: "read_work_slip".into(),
+                arg: rest.into(),
+            }
         } else if ["note", "dagger note", "paper", "slip"].contains(&lower.as_str()) {
             Command::SavageSoul {
                 verb: "read_note".into(),
-                arg: rest.into(),
-            }
-        } else if ["board", "notice", "notice board"].contains(&lower.as_str()) {
-            Command::SavageSoul {
-                verb: "read_board".into(),
                 arg: rest.into(),
             }
         } else {
@@ -197,9 +213,10 @@ mod tests {
             registry.resolve("read", "sign"),
             Some(Command::Look { .. })
         ));
-        assert!(
-            matches!(registry.resolve("read", "board"), Some(Command::SavageSoul { verb, .. }) if verb == "read_board")
-        );
+        assert!(matches!(
+            registry.resolve("read", "board"),
+            Some(Command::Look { .. })
+        ));
         assert!(
             matches!(registry.resolve("quests", ""), Some(Command::SavageSoul { verb, .. }) if verb == "quests")
         );
@@ -236,12 +253,6 @@ mod tests {
             })
         );
         assert_eq!(registry.resolve("a", ""), Some(Command::Areas));
-        assert!(
-            matches!(registry.resolve("soulboy", "find gate"), Some(Command::SavageSoul { verb, .. }) if verb == "soulboy")
-        );
-        assert!(
-            matches!(registry.resolve("autowalk", "gate"), Some(Command::SavageSoul { verb, .. }) if verb == "autowalk")
-        );
         assert_eq!(registry.resolve("m", ""), Some(Command::Map));
         assert_eq!(
             registry.resolve("d", ""),
@@ -259,6 +270,36 @@ mod tests {
         ));
         assert!(
             !matches!(registry.resolve("g", "lantern"), Some(Command::SavageSoul { verb, .. }) if verb == "gather" || verb == "gv")
+        );
+        assert!(
+            matches!(registry.resolve("tell", "rigs what work?"), Some(Command::SavageSoul { verb, arg }) if verb == "tell" && arg == "rigs what work?")
+        );
+        assert!(
+            matches!(registry.resolve("te", "rigs what work?"), Some(Command::SavageSoul { verb, .. }) if verb == "tell")
+        );
+        assert!(matches!(
+            registry.resolve("t", "the Bold"),
+            Some(Command::Title { .. })
+        ));
+        assert!(
+            matches!(registry.resolve("whisper", "rigs what work?"), Some(Command::SavageSoul { verb, arg }) if verb == "tell" && arg == "rigs what work?")
+        );
+        assert!(
+            matches!(registry.resolve("whisper", "Bob hi"), Some(Command::SavageSoul { verb, arg }) if verb == "tell" && arg == "Bob hi")
+        );
+    }
+
+    #[test]
+    fn plugin_commands_register_soulboy_and_autowalk() {
+        let mut app = App::new();
+        app.add_plugins(grim::GrimHeadlessPlugins);
+        register(&mut app);
+        let registry = app.world().resource::<CommandRegistry<Command>>();
+        assert!(
+            matches!(registry.resolve("soulboy", "find gate"), Some(Command::SavageSoul { verb, .. }) if verb == "soulboy")
+        );
+        assert!(
+            matches!(registry.resolve("autowalk", "gate"), Some(Command::SavageSoul { verb, .. }) if verb == "autowalk")
         );
     }
 }

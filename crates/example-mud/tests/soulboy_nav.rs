@@ -257,6 +257,89 @@ fn soulboy_walk_refuses_and_cancels_while_seated() {
 }
 
 #[test]
+fn soulboy_cancel_denies_queued_auto_move() {
+    let mut mud = Mud::with_savage_soul();
+    let s = with_soulboy(&mut mud, "hold@example.com", "Hold");
+    mud.send(s, "goto southfield:southfieldcityeast02")
+        .assert_contains("East Southfield");
+    mud.set_tick_step(Duration::from_millis(1));
+    mud.send(s, "soulboy walk Foundry Concourse")
+        .assert_contains("Walking");
+    let mut dir = None;
+    for _ in 0..800 {
+        if let Some(found) = mud.queued_move_dir() {
+            dir = Some(found);
+            break;
+        }
+        mud.tick_once();
+    }
+    let dir = dir.expect("automatic Move queued");
+    mud.set_tick_step(Duration::from_millis(200));
+    mud.send(s, "stop")
+        .assert_contains("Soulboy stops auto-walk");
+    mud.send(s, "look").assert_contains("East Southfield");
+    mud.send(s, dir).assert_excludes("East Southfield");
+}
+
+fn queue_auto_move(mud: &mut Mud, s: Session) -> &'static str {
+    mud.set_tick_step(Duration::from_millis(1));
+    mud.send(s, "soulboy walk Foundry Concourse")
+        .assert_contains("Walking");
+    for _ in 0..800 {
+        if let Some(found) = mud.queued_move_dir() {
+            return found;
+        }
+        mud.tick_once();
+    }
+    panic!("automatic Move queued");
+}
+
+#[test]
+fn soulboy_stop_after_queued_move_is_clean() {
+    let mut mud = Mud::with_savage_soul();
+    let s = with_soulboy(&mut mud, "cleanstop@example.com", "Cleanstop");
+    mud.send(s, "goto southfield:southfieldcityeast02")
+        .assert_contains("East Southfield");
+    let _ = queue_auto_move(&mut mud, s);
+    mud.set_tick_step(Duration::from_millis(200));
+    mud.send(s, "stop")
+        .assert_contains("Soulboy stops auto-walk.")
+        .assert_excludes("is blocked")
+        .assert_excludes("You stop attacking");
+    mud.send(s, "look")
+        .assert_contains("East Southfield")
+        .assert_excludes("is blocked");
+}
+
+#[test]
+fn soulboy_retarget_same_direction_after_queued_move() {
+    let mut mud = Mud::with_savage_soul();
+    mud.set_tick_step(Duration::from_millis(200));
+    let s = with_soulboy(&mut mud, "samedir@example.com", "Samedir");
+    mud.send(s, "goto southfield:southfieldcityeast02")
+        .assert_contains("East Southfield");
+    let _ = queue_auto_move(&mut mud, s);
+    mud.set_tick_step(Duration::from_millis(200));
+    let retarget = mud.send(s, "soulboy walk Foundry Supply Crib");
+    retarget
+        .assert_contains("Walking")
+        .assert_excludes("is blocked");
+    let arrived = wait_for(
+        &mut mud,
+        s,
+        retarget.text(),
+        "arrived at Foundry Supply Crib",
+    );
+    assert!(
+        !arrived.contains("is blocked"),
+        "retarget saw a blocked step:\n{arrived}"
+    );
+    mud.send(s, "look")
+        .assert_contains("Foundry Supply Crib")
+        .assert_excludes("is blocked");
+}
+
+#[test]
 fn soulboy_stop_in_combat_and_quit_or_disconnect_drop_walk() {
     let mut mud = Mud::with_savage_soul();
     let s = with_soulboy(&mut mud, "halt@example.com", "Halt");
