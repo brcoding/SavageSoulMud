@@ -2,7 +2,9 @@
 use bevy::prelude::*;
 use grim::components::Name as GrimName;
 use grim::events::InfoMessage;
-use grim::{Actor, Character, GrimId, StoredCharacter, StoredObject};
+use grim::{
+    Actor, Character, Creature, GrimId, InRoom, Player, Room, StoredCharacter, StoredObject,
+};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 mod gather;
@@ -11,6 +13,9 @@ mod quest;
 
 #[derive(Resource, Default)]
 pub(crate) struct NodeCooldowns(pub HashMap<(GrimId, Entity, String), f64>);
+
+#[derive(Resource, Default)]
+pub(crate) struct FoundryVisits(HashMap<Entity, Entity>);
 
 #[derive(Deserialize, Clone)]
 pub(super) struct Catalog {
@@ -108,9 +113,73 @@ pub(crate) fn command(
         "deliver" => milestones::deliver(world, actor, arg),
         "quest" | "quests" => quest::status(world, actor, arg),
         "accept" => quest::accept(world, actor, arg),
-        "read_board" => quest::read_board(world, actor, arg),
         _ => Err("Unknown foundry command.".into()),
     }
+}
+
+pub(crate) fn tick(world: &mut World) {
+    let mut visits = world.remove_resource::<FoundryVisits>().unwrap_or_default();
+    let present: Vec<_> = world
+        .query_filtered::<(Entity, &InRoom), With<Player>>()
+        .iter(world)
+        .map(|(e, r)| (e, r.room))
+        .collect();
+    visits.0.retain(|e, _| present.iter().any(|(v, _)| v == e));
+    for (actor, room) in present {
+        if visits.0.get(&actor) == Some(&room) {
+            continue;
+        }
+        if greet_new_hand(world, actor, room) {
+            visits.0.insert(actor, room);
+        } else {
+            visits.0.remove(&actor);
+        }
+    }
+    world.insert_resource(visits);
+}
+
+fn greet_new_hand(world: &mut World, actor: Entity, room: Entity) -> bool {
+    if !world
+        .get::<Room>(room)
+        .is_some_and(|r| r.friendly_id == "foundry-concourse")
+    {
+        return true;
+    }
+    let rigs = world
+        .query_filtered::<(&GrimName, &InRoom, &crate::savage_rules::SoulData), With<Creature>>()
+        .iter(world)
+        .any(|(n, loc, s)| {
+            loc.room == room && n.0.eq_ignore_ascii_case("Foreman Rigs") && !s.is_incapacitated()
+        });
+    if !rigs {
+        return false;
+    }
+    let Some(soul) = world.get::<crate::savage_rules::SoulData>(actor) else {
+        return true;
+    };
+    if soul.is_incapacitated() || crate::savage_soul::in_combat(world, actor) {
+        return false;
+    }
+    let state = world
+        .get::<Character>(actor)
+        .and_then(|c| c.game_state.get("foundry"));
+    let tier = state
+        .and_then(|v| v.get("tier"))
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let accepted = state
+        .and_then(|v| v.get("quest_accepted"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if accepted || tier > 0 {
+        return true;
+    }
+    let _ = say(
+        world,
+        actor,
+        "Foreman Rigs wipes grease from his hands and looks you over.\nForeman Rigs says, \"You look steady enough to swing a prybar. Half this floor is dark and I could use some help getting the Powered Bench back online. Talk to me if you are looking for work.\"".into(),
+    );
+    true
 }
 
 pub(crate) fn ask_rigs(world: &mut World, actor: Entity, topic: &str) -> Result<(), String> {

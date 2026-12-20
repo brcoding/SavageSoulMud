@@ -1,6 +1,6 @@
 Southfield Foundry Works
 
-The Foundry Works sits west of the East Southfield courtyard. Walk west from that courtyard into Foundry Gate.
+The Foundry Works sits west of the East Southfield courtyard. Walk west from that courtyard into Foundry Gate. The notice board there is a help-wanted posting. Report west to Foreman Rigs in Foundry Concourse if you are looking for work.
 
 The loop is gather, craft, reduce, workshop, then deliver.
 
@@ -11,12 +11,12 @@ The loop is gather, craft, reduce, workshop, then deliver.
   workshop            Show your Foundry tier and next list.
   milestones          Same as workshop.
   deliver             Turn in the current list at the HUB console.
-  read board          Read the live Foundry quest posting at Foundry Gate.
-  accept              Start Rebuild the Southfield Foundry at the board or with Foreman Rigs.
+  talk to rigs        Talk to Foreman Rigs to start work or review goals.
+  ask rigs            Same as talk to rigs.
+  accept              Start Rebuild the Southfield Foundry beside Foreman Rigs.
   quests              Show step-by-step goals, progress, and room directions.
-  ask rigs            Ask Foreman Rigs for current quest goals and directions.
 
-Read the notice board at the gate for the same loop. Use accept there, or ask rigs west in Foundry Concourse. Foreman Rigs repeats the commands and your current stage. Quartermaster Wren in the Supply Crib sells starter tools and buys surplus plates, coils, frames, and control units.
+Talk to Foreman Rigs in Foundry Concourse to start. He gives directions to the yards, workstations, and HUB console. Quartermaster Wren in the Supply Crib sells starter tools and buys surplus plates, coils, frames, and control units.
 
 Tiers:
   Tier 0  Work bench recipes: ingots, plates, starter tools, gear assemblies, smelter cores.
