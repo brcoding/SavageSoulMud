@@ -1,6 +1,7 @@
 //! Foundry quest accept, log, and Foreman Rigs advice.
+pub(super) use super::cards::{contract_card, location_block, stage_card};
 use super::*;
-use grim::{Character, Creature, InRoom, StoredObject};
+use grim::{Character, Creature, InRoom};
 use serde::Deserialize;
 
 #[derive(Deserialize, Clone)]
@@ -41,6 +42,24 @@ pub(crate) struct StageLocation {
     pub details: String,
 }
 
+fn hand_off(world: &mut World, actor: Entity, tier: u32) -> Result<(), String> {
+    let Some(rigs) = rigs_entity(world, actor) else {
+        return Err("Foreman Rigs is not here.".into());
+    };
+    say(
+        world,
+        actor,
+        "Foreman Rigs nods and hands you a battered work slip.".into(),
+    )?;
+    let text: String = if tier == 0 {
+        "Good. Start by getting the Powered Bench back online. Read the work slip for the parts and yard directions, and check Quartermaster Wren south in the Supply Crib if you need starter tools.".into()
+    } else {
+        "Read your work slip for the parts list and yard directions.".into()
+    };
+    super::emit_rigs_say(world, rigs, text);
+    Ok(())
+}
+
 pub(super) fn accept(world: &mut World, actor: Entity, arg: &str) -> Result<(), String> {
     ready(world, actor, "accept")?;
     let key = arg.trim().to_ascii_lowercase();
@@ -56,12 +75,15 @@ pub(super) fn accept(world: &mut World, actor: Entity, arg: &str) -> Result<(), 
     let foundry = load(world)?;
     let (tier, _, accepted) = progress(world, actor);
     if !accepted && (tier as usize) < foundry.tiers.len() {
-        let card = stage_card(world, actor, &foundry, tier, true)?;
-        super::persist_accept(world, actor)?;
-        return say(
+        stage_card(world, actor, &foundry, tier, true)?;
+        super::slip::persist_accept(world, actor)?;
+        return hand_off(world, actor, tier);
+    }
+    if (accepted || tier > 0) && super::slip::ensure_work_slip(world, actor)? {
+        let _ = say(
             world,
             actor,
-            format!("Foreman Rigs nods and puts you on the job.\n{card}"),
+            "Foreman Rigs pulls a fresh work slip from his clipboard and hands it to you.".into(),
         );
     }
     status(world, actor, "")
@@ -99,62 +121,66 @@ pub(super) fn status(world: &mut World, actor: Entity, arg: &str) -> Result<(), 
 }
 
 pub(super) fn ask_rigs(world: &mut World, actor: Entity, _topic: &str) -> Result<(), String> {
-    if !at_rigs(world, actor) {
+    let Some(rigs) = rigs_entity(world, actor) else {
         return Err("Foreman Rigs is not here.".into());
-    }
+    };
     let foundry = load(world)?;
     let (tier, _, accepted) = progress(world, actor);
     if !accepted && tier == 0 {
         ready(world, actor, "accept")?;
-        let card = stage_card(world, actor, &foundry, 0, true)?;
-        super::persist_accept(world, actor)?;
-        return say(
-            world,
-            actor,
-            format!(
-                "Foreman Rigs nods and hands you a battered work slip.\nForeman Rigs says, \"Good. Start by getting the Powered Bench back online. Quartermaster Wren south in the Supply Crib has starter tools if you need them, and the yards are north. Check quests anytime to review your goals and directions.\"\n{card}"
-            ),
-        );
+        stage_card(world, actor, &foundry, 0, true)?;
+        super::slip::persist_accept(world, actor)?;
+        return hand_off(world, actor, 0);
     }
-    if (accepted || tier > 0) && (tier as usize) < foundry.tiers.len() {
-        let stage = &foundry.tiers[tier as usize];
-        if has_all_requirements(world, actor, stage) {
-            return say(
+    if accepted || tier > 0 {
+        if super::slip::ensure_work_slip(world, actor)? {
+            let _ = say(
                 world,
                 actor,
-                format!(
-                    "Foreman Rigs glances at your pack and grins.\nForeman Rigs says, \"Looks like you have everything for {}. Step up to the HUB console right here and use deliver.\"",
-                    stage_label(stage)
-                ),
+                "Foreman Rigs pulls a fresh work slip from his clipboard and hands it to you."
+                    .into(),
             );
         }
-        let mut text = String::new();
-        if !stage.summary.is_empty() {
-            text.push_str(&format!("Foreman Rigs says, \"{}\"\n", stage.summary));
+        if (tier as usize) < foundry.tiers.len() {
+            let stage = &foundry.tiers[tier as usize];
+            if has_all_requirements(world, actor, stage) {
+                let _ = say(
+                    world,
+                    actor,
+                    "Foreman Rigs glances at your pack and grins.".into(),
+                );
+                super::emit_rigs_say(
+                    world,
+                    rigs,
+                    format!(
+                        "Looks like you have everything for {}. Step up to the HUB console right here and use deliver.",
+                        stage_label(stage)
+                    ),
+                );
+                return Ok(());
+            }
+            let text = if !stage.summary.is_empty() {
+                format!(
+                    "{} Read your work slip for the parts list and yard directions.",
+                    stage.summary
+                )
+            } else {
+                "Read your work slip for the parts list and yard directions.".into()
+            };
+            super::emit_rigs_say(world, rigs, text);
+            return Ok(());
         }
-        text.push_str(&stage_card(world, actor, &foundry, tier, true)?);
-        return say(world, actor, text);
+        super::emit_rigs_say(
+            world,
+            rigs,
+            format!(
+                "The works are running. Bring the next {} when you can, or read your work slip for the list.",
+                foundry.contract.name
+            ),
+        );
+        return Ok(());
     }
-    let mut text = format!(
-        "Foreman Rigs says, \"The works are running. Bring the next {} when you can.\"",
-        foundry.contract.name
-    );
-    text.push_str(&contract_card(world, actor, &foundry)?);
-    say(world, actor, text)
-}
-
-pub(super) fn location_block(locations: &[StageLocation]) -> String {
-    if locations.is_empty() {
-        return String::new();
-    }
-    let mut text = String::from("\nLocations:");
-    for loc in locations {
-        text.push_str(&format!(
-            "\n{} ({}): {}",
-            loc.place, loc.directions, loc.details
-        ));
-    }
-    text
+    Ok(())
 }
 
 pub(super) fn stage_label(stage: &Tier) -> &str {
@@ -175,128 +201,6 @@ pub(super) fn foundry_note(world: &World, actor: Entity) -> Option<String> {
     Some(format!(
         "Active Foundry quest: {title}. Use quests for goals and locations."
     ))
-}
-
-fn stage_card(
-    world: &mut World,
-    actor: Entity,
-    foundry: &Catalog,
-    tier: u32,
-    live: bool,
-) -> Result<String, String> {
-    let stage = foundry
-        .tiers
-        .get(tier as usize)
-        .ok_or("No further milestone.")?;
-    let catalog = crate::crafting::load(world)?;
-    let pack = crate::shop::held(world, actor);
-    let (weapon, armor) = equipped_names(world, actor);
-    let mut text = stage_label(stage).to_string();
-    if !stage.summary.is_empty() {
-        text.push('\n');
-        text.push_str(&stage.summary);
-    }
-    if stage.goals.is_empty() {
-        for (id, need) in &stage.requirements {
-            let name = crate::crafting::display(&catalog, id);
-            text.push('\n');
-            if live {
-                let have = count_item(&catalog, &pack, &weapon, &armor, id, true);
-                text.push_str(&format!("[{have}/{need}] {name}"));
-            } else {
-                text.push_str(&format!("[ ] {need} {name}"));
-            }
-        }
-    } else {
-        for goal in &stage.goals {
-            text.push('\n');
-            text.push_str(&goal_line(&catalog, &pack, &weapon, &armor, goal, live));
-            if !goal.location.is_empty() {
-                text.push_str(&format!("\n  {}", goal.location));
-            }
-        }
-    }
-    text.push_str(&location_block(&stage.locations));
-    text.push_str(&format!(
-        "\nRewards: {} XP, {} credits, {} quest points.\n{}\nTurn in at the HUB Milestone Console in Foundry Concourse, then deliver.",
-        stage.xp, stage.credits, stage.quest_points, stage.unlock_summary
-    ));
-    Ok(text)
-}
-
-fn contract_card(world: &mut World, actor: Entity, foundry: &Catalog) -> Result<String, String> {
-    let catalog = crate::crafting::load(world)?;
-    let pack = crate::shop::held(world, actor);
-    let (weapon, armor) = equipped_names(world, actor);
-    let mut text = String::new();
-    if !foundry.contract.summary.is_empty() {
-        text.push('\n');
-        text.push_str(&foundry.contract.summary);
-    }
-    for (id, need) in &foundry.contract.requirements {
-        let have = count_item(&catalog, &pack, &weapon, &armor, id, true);
-        text.push_str(&format!(
-            "\n[{have}/{need}] {}",
-            crate::crafting::display(&catalog, id)
-        ));
-    }
-    text.push_str(&location_block(&foundry.contract.locations));
-    text.push_str(&format!(
-        "\nRewards: {} XP, {} credits.\nTurn in at the HUB Milestone Console in Foundry Concourse, then deliver.",
-        foundry.contract.xp, foundry.contract.credits
-    ));
-    Ok(text)
-}
-
-fn goal_line(
-    catalog: &crate::crafting::Catalog,
-    pack: &[(Entity, StoredObject)],
-    weapon: &str,
-    armor: &str,
-    goal: &StageGoal,
-    live: bool,
-) -> String {
-    if !live {
-        return format!("[ ] {}", goal.text);
-    }
-    match &goal.check {
-        GoalCheck::CarriedAny { items } => {
-            let done = items
-                .iter()
-                .any(|id| count_item(catalog, pack, weapon, armor, id, false) > 0);
-            format!("[{}] {}", if done { "x" } else { " " }, goal.text)
-        }
-        GoalCheck::Deliverable { item, count } => {
-            let have = count_item(catalog, pack, weapon, armor, item, true);
-            format!("[{have}/{count}] {}", goal.text)
-        }
-    }
-}
-
-fn count_item(
-    catalog: &crate::crafting::Catalog,
-    pack: &[(Entity, StoredObject)],
-    weapon: &str,
-    armor: &str,
-    id: &str,
-    skip_equipped: bool,
-) -> usize {
-    pack.iter()
-        .filter(|(_, i)| {
-            !crate::crafting::expired(i)
-                && crate::crafting::matches_item(catalog, i, id)
-                && !(skip_equipped
-                    && ((!weapon.is_empty() && i.name.eq_ignore_ascii_case(weapon))
-                        || (!armor.is_empty() && i.name.eq_ignore_ascii_case(armor))))
-        })
-        .count()
-}
-
-fn equipped_names(world: &World, actor: Entity) -> (String, String) {
-    world
-        .get::<crate::savage_rules::SoulData>(actor)
-        .map(|s| (s.weapon.clone(), s.armor.clone()))
-        .unwrap_or_default()
 }
 
 fn completed(world: &World, actor: Entity) -> String {
@@ -336,16 +240,21 @@ pub(super) fn progress(world: &World, actor: Entity) -> (u32, u32, bool) {
     (num("tier"), num("contracts_completed"), accepted)
 }
 
-pub(super) fn at_rigs(world: &mut World, actor: Entity) -> bool {
-    let Some(room) = world.get::<InRoom>(actor).map(|r| r.room) else {
-        return false;
-    };
+pub(super) fn rigs_entity(world: &mut World, actor: Entity) -> Option<Entity> {
+    let room = world.get::<InRoom>(actor).map(|r| r.room)?;
     world
-        .query_filtered::<(&GrimName, &InRoom, &crate::savage_rules::SoulData), With<Creature>>()
+        .query_filtered::<(Entity, &GrimName, &InRoom, &crate::savage_rules::SoulData), With<Creature>>()
         .iter(world)
-        .any(|(n, loc, s)| {
-            loc.room == room && n.0.eq_ignore_ascii_case("Foreman Rigs") && !s.is_incapacitated()
+        .find_map(|(e, n, loc, s)| {
+            (loc.room == room
+                && n.0.eq_ignore_ascii_case("Foreman Rigs")
+                && !s.is_incapacitated())
+            .then_some(e)
         })
+}
+
+pub(super) fn at_rigs(world: &mut World, actor: Entity) -> bool {
+    rigs_entity(world, actor).is_some()
 }
 
 fn has_all_requirements(world: &mut World, actor: Entity, stage: &Tier) -> bool {
@@ -353,11 +262,10 @@ fn has_all_requirements(world: &mut World, actor: Entity, stage: &Tier) -> bool 
         return false;
     };
     let pack = crate::shop::held(world, actor);
-    let (weapon, armor) = equipped_names(world, actor);
-    stage
-        .requirements
-        .iter()
-        .all(|(id, need)| count_item(&catalog, &pack, &weapon, &armor, id, true) >= *need)
+    let (weapon, armor) = super::cards::equipped_names(world, actor);
+    stage.requirements.iter().all(|(id, need)| {
+        super::cards::count_item(&catalog, &pack, &weapon, &armor, id, true) >= *need
+    })
 }
 
 #[cfg(test)]

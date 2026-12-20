@@ -10,8 +10,9 @@ The quest is Rebuild the Southfield Foundry. It has three stages. Gather salvage
 
   quests              Show active goals, live progress, and room directions.
   accept              Start the Foundry quest beside Foreman Rigs.
-  talk to rigs        Talk to Foreman Rigs to start work or review goals.
-  ask rigs            Ask Foreman Rigs for your current stage goals and locations.
+  talk to rigs        Talk to Foreman Rigs to start work or hear a short reminder.
+  ask rigs            Ask Foreman Rigs for a short reminder of the current stage.
+  read work slip      Read the battered work slip for live goals and yard directions.
   workshop            Show the current Foundry checklist.
   deliver             Turn in the current stage at the HUB console.
 

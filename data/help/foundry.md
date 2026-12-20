@@ -11,12 +11,13 @@ The loop is gather, craft, reduce, workshop, then deliver.
   workshop            Show your Foundry tier and next list.
   milestones          Same as workshop.
   deliver             Turn in the current list at the HUB console.
-  talk to rigs        Talk to Foreman Rigs to start work or review goals.
+  talk to rigs        Talk to Foreman Rigs to start work or hear a short reminder.
   ask rigs            Same as talk to rigs.
   accept              Start Rebuild the Southfield Foundry beside Foreman Rigs.
+  read work slip      Read the battered work slip for live goals and yard directions.
   quests              Show step-by-step goals, progress, and room directions.
 
-Talk to Foreman Rigs in Foundry Concourse to start. He gives directions to the yards, workstations, and HUB console. Quartermaster Wren in the Supply Crib sells starter tools and buys surplus plates, coils, frames, and control units.
+Talk to Foreman Rigs in Foundry Concourse to start. He hands you a battered work slip with directions to the yards, workstations, and HUB console. Quartermaster Wren in the Supply Crib sells starter tools and buys surplus plates, coils, frames, and control units.
 
 Tiers:
   Tier 0  Work bench recipes: ingots, plates, starter tools, gear assemblies, smelter cores.
