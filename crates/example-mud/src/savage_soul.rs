@@ -110,11 +110,13 @@ impl Plugin for SavageSoulPlugin {
             .init_resource::<Resting>()
             .init_resource::<crate::royal_oak::Progress>()
             .init_resource::<crate::foundry::NodeCooldowns>()
+            .init_resource::<crate::soulboy::AutoWalks>()
             .add_systems(
                 Update,
                 (
                     hydrate,
                     handle_commands,
+                    crate::soulboy::tick,
                     tick_battles,
                     tick_conditions,
                     crate::desk::tick_venom,

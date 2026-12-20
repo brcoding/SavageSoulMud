@@ -18,6 +18,7 @@ mod desk;
 mod gate;
 
 mod royal_oak;
+mod soulboy;
 mod trainer;
 mod trainer_ai;
 

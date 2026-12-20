@@ -730,9 +730,7 @@
     "id": "activate",
     "title": "Activating your Soulboy",
     "category": "Interface",
-    "aliases": [
-      "soulboy"
-    ],
+    "aliases": [],
     "file": "activate.md",
     "wizard": false
   },
@@ -1036,5 +1034,18 @@
     "aliases": [],
     "wizard": true,
     "file": "testaccount.md"
+  },
+  {
+    "id": "soulboy",
+    "title": "Soulboy search and auto-walk",
+    "category": "Interface",
+    "aliases": [
+      "autowalk",
+      "navigation",
+      "soulboy find",
+      "soulboy walk"
+    ],
+    "file": "soulboy.md",
+    "wizard": false
   }
 ]

@@ -2,6 +2,79 @@
 use bevy::prelude::*;
 use grim::{events::Command, Cardinal, CommandRegistry};
 
+const GAME_WORDS: &[&str] = &[
+    "creator",
+    "rebuild",
+    "respec",
+    "race",
+    "races",
+    "buyoff",
+    "ask",
+    "talk",
+    "score",
+    "stats",
+    "train",
+    "pecs",
+    "learn",
+    "wield",
+    "wear",
+    "remove",
+    "attack",
+    "kill",
+    "stop",
+    "defend",
+    "rest",
+    "recover",
+    "task",
+    "soulheal",
+    "awardxp",
+    "exchange",
+    "drink",
+    "eat",
+    "disarm",
+    "activate",
+    "trample",
+    "stomp",
+    "screenreader",
+    "combatlog",
+    "prompt",
+    "spawns",
+    "put",
+    "place",
+    "sit",
+    "lie",
+    "lay",
+    "stand",
+    "hack",
+    "craft",
+    "reduce",
+    "recipes",
+    "reductions",
+    "resources",
+    "press",
+    "intermud",
+    "i3",
+    "imud",
+    "zebedee",
+    "i2",
+    "protocols",
+    "grapevine",
+    "gv",
+    "gather",
+    "mine",
+    "chop",
+    "salvage",
+    "forage",
+    "workshop",
+    "milestones",
+    "deliver",
+    "quest",
+    "quests",
+    "accept",
+    "soulboy",
+    "autowalk",
+];
+
 pub(crate) fn register(app: &mut App) {
     let Some(mut registry) = app
         .world_mut()
@@ -9,79 +82,7 @@ pub(crate) fn register(app: &mut App) {
     else {
         return;
     };
-    register_words(
-        &mut registry,
-        &[
-            "creator",
-            "rebuild",
-            "respec",
-            "race",
-            "races",
-            "buyoff",
-            "ask",
-            "talk",
-            "score",
-            "stats",
-            "train",
-            "pecs",
-            "learn",
-            "wield",
-            "wear",
-            "remove",
-            "attack",
-            "kill",
-            "stop",
-            "defend",
-            "rest",
-            "recover",
-            "task",
-            "soulheal",
-            "awardxp",
-            "exchange",
-            "drink",
-            "eat",
-            "disarm",
-            "activate",
-            "trample",
-            "stomp",
-            "screenreader",
-            "combatlog",
-            "prompt",
-            "spawns",
-            "put",
-            "place",
-            "sit",
-            "lie",
-            "lay",
-            "stand",
-            "hack",
-            "craft",
-            "reduce",
-            "recipes",
-            "reductions",
-            "resources",
-            "press",
-            "intermud",
-            "i3",
-            "imud",
-            "zebedee",
-            "i2",
-            "protocols",
-            "grapevine",
-            "gv",
-            "gather",
-            "mine",
-            "chop",
-            "salvage",
-            "forage",
-            "workshop",
-            "milestones",
-            "deliver",
-            "quest",
-            "quests",
-            "accept",
-        ],
-    );
+    register_words(&mut registry, GAME_WORDS);
     registry.replace("look", look);
     registry.replace("read", |rest| {
         (!rest.is_empty()).then(|| look(rest)).flatten()
@@ -233,6 +234,13 @@ mod tests {
             Some(Command::Move {
                 direction: Cardinal::South
             })
+        );
+        assert_eq!(registry.resolve("a", ""), Some(Command::Areas));
+        assert!(
+            matches!(registry.resolve("soulboy", "find gate"), Some(Command::SavageSoul { verb, .. }) if verb == "soulboy")
+        );
+        assert!(
+            matches!(registry.resolve("autowalk", "gate"), Some(Command::SavageSoul { verb, .. }) if verb == "autowalk")
         );
         assert_eq!(registry.resolve("m", ""), Some(Command::Map));
         assert_eq!(
