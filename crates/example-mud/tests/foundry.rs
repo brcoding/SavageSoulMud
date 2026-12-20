@@ -241,6 +241,13 @@ fn deliver_foundry_milestones_and_contract() {
     assert_eq!(after1.credits, credits + 300);
     assert_eq!(after1.game_state["foundry"]["tier"], 1);
     assert_eq!(after1.game_state["quest_points"], 5);
+    mud.send(s, "south").assert_contains("Foundry Supply Crib");
+    assert_eq!(
+        mud.saved_character("Master").game_state["savage_soul"]["total_xp"]
+            .as_i64()
+            .unwrap(),
+        xp + 250
+    );
     s = stash(
         &mut mud,
         s,

@@ -233,10 +233,14 @@ pub(super) fn persist_delivery(
 pub(super) fn apply_delivery(
     world: &mut World,
     actor: Entity,
-    character: Character,
+    mut character: Character,
     soul: crate::savage_rules::SoulData,
     removed: HashSet<Entity>,
 ) {
+    character.game_state.insert(
+        "savage_soul".into(),
+        serde_json::to_value(&soul).expect("Could not save character conditions."),
+    );
     world.entity_mut(actor).insert((character, soul));
     for entity in removed {
         world.despawn(entity);
@@ -322,5 +326,58 @@ mod tests {
             item("salvage-prybar", "salvage prybar"),
         )];
         assert_eq!(best_tool(&catalog, &pry_only, &node()).0, 1);
+    }
+
+    fn character() -> Character {
+        Character {
+            credits: 0,
+            id: grim::GrimId::new(),
+            account_id: grim::GrimId::new(),
+            created_at: chrono::Utc::now(),
+            last_room: None,
+            roles: Vec::new(),
+            class: String::new(),
+            title: None,
+            restrings: HashMap::new(),
+            config: HashMap::new(),
+            game_state: HashMap::new(),
+        }
+    }
+
+    #[test]
+    fn apply_delivery_writes_rewarded_soul_into_game_state() {
+        let mut world = World::new();
+        let mut character = character();
+        let old = crate::savage_rules::SoulData {
+            total_xp: 10,
+            ..Default::default()
+        };
+        character
+            .game_state
+            .insert("savage_soul".into(), serde_json::to_value(&old).unwrap());
+        let actor = world.spawn(character.clone()).id();
+        let rewarded = crate::savage_rules::SoulData {
+            total_xp: 260,
+            ..Default::default()
+        };
+        apply_delivery(
+            &mut world,
+            actor,
+            character,
+            rewarded.clone(),
+            HashSet::new(),
+        );
+        let saved = world.get::<Character>(actor).unwrap();
+        assert_eq!(
+            saved.game_state["savage_soul"]["total_xp"],
+            rewarded.total_xp
+        );
+        assert_eq!(
+            world
+                .get::<crate::savage_rules::SoulData>(actor)
+                .unwrap()
+                .total_xp,
+            rewarded.total_xp
+        );
     }
 }
