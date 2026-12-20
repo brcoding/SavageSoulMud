@@ -2084,6 +2084,900 @@
         "craft:wrench"
       ],
       "room_description": "An adjustable wrench is here."
+    },
+    "scrap-iron": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "scrap iron",
+      "description": [
+        "A jagged plate of scrap iron."
+      ],
+      "keywords": [
+        "scrap iron",
+        "scrap",
+        "iron",
+        "craft:scrap-iron"
+      ],
+      "room_description": "Scrap iron is here."
+    },
+    "copper-wire": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "copper wire",
+      "description": [
+        "A bundle of intact copper wire."
+      ],
+      "keywords": [
+        "copper wire",
+        "copper",
+        "wire",
+        "craft:copper-wire"
+      ],
+      "room_description": "Copper wire is here."
+    },
+    "rough-timber": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "rough timber",
+      "description": [
+        "A usable length of rough timber."
+      ],
+      "keywords": [
+        "rough timber",
+        "timber",
+        "wood",
+        "craft:rough-timber"
+      ],
+      "room_description": "Rough timber is here."
+    },
+    "coal-chunk": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "coal chunk",
+      "description": [
+        "A dense chunk of coal."
+      ],
+      "keywords": [
+        "coal chunk",
+        "coal",
+        "craft:coal-chunk"
+      ],
+      "room_description": "A coal chunk is here."
+    },
+    "raw-copper": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "raw copper",
+      "description": [
+        "A lump of raw copper ore."
+      ],
+      "keywords": [
+        "raw copper",
+        "copper",
+        "ore",
+        "craft:raw-copper"
+      ],
+      "room_description": "Raw copper is here."
+    },
+    "titanium-ore": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "titanium ore",
+      "description": [
+        "A heavy piece of titanium ore."
+      ],
+      "keywords": [
+        "titanium ore",
+        "titanium",
+        "ore",
+        "craft:titanium-ore"
+      ],
+      "room_description": "Titanium ore is here."
+    },
+    "power-cell": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "power cell",
+      "description": [
+        "A charged power cell."
+      ],
+      "keywords": [
+        "power cell",
+        "cell",
+        "craft:power-cell"
+      ],
+      "room_description": "A power cell is here."
+    },
+    "circuit-board": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "circuit board",
+      "description": [
+        "A clean salvaged circuit board."
+      ],
+      "keywords": [
+        "circuit board",
+        "circuit",
+        "board",
+        "craft:circuit-board"
+      ],
+      "room_description": "A circuit board is here."
+    },
+    "flux-crystal": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "flux crystal",
+      "description": [
+        "A glowing flux crystal."
+      ],
+      "keywords": [
+        "flux crystal",
+        "flux",
+        "crystal",
+        "craft:flux-crystal"
+      ],
+      "room_description": "A flux crystal is here."
+    },
+    "alloy-core": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "alloy core",
+      "description": [
+        "An intact alloy core."
+      ],
+      "keywords": [
+        "alloy core",
+        "alloy",
+        "core",
+        "craft:alloy-core"
+      ],
+      "room_description": "An alloy core is here."
+    },
+    "sulfur-crystal": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "sulfur crystal",
+      "description": [
+        "A yellow sulfur crystal."
+      ],
+      "keywords": [
+        "sulfur crystal",
+        "sulfur",
+        "crystal",
+        "craft:sulfur-crystal"
+      ],
+      "room_description": "A sulfur crystal is here."
+    },
+    "plasma-cutter": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "plasma cutter",
+      "description": [
+        "A compact plasma cutter."
+      ],
+      "keywords": [
+        "plasma cutter",
+        "plasma",
+        "cutter",
+        "craft:plasma-cutter"
+      ],
+      "room_description": "A plasma cutter is here."
+    },
+    "arc-welder": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "arc welder",
+      "description": [
+        "A portable arc welder."
+      ],
+      "keywords": [
+        "arc welder",
+        "welder",
+        "craft:arc-welder"
+      ],
+      "room_description": "An arc welder is here."
+    },
+    "salvage-prybar": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "salvage prybar",
+      "description": [
+        "A heavy salvage prybar."
+      ],
+      "keywords": [
+        "salvage prybar",
+        "prybar",
+        "craft:salvage-prybar"
+      ],
+      "room_description": "A salvage prybar is here."
+    },
+    "rotary-saw": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "rotary saw",
+      "description": [
+        "A powered rotary saw."
+      ],
+      "keywords": [
+        "rotary saw",
+        "saw",
+        "craft:rotary-saw"
+      ],
+      "room_description": "A rotary saw is here."
+    },
+    "scrap-hatchet": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "scrap hatchet",
+      "description": [
+        "A scrap-built hatchet."
+      ],
+      "keywords": [
+        "scrap hatchet",
+        "hatchet",
+        "craft:scrap-hatchet"
+      ],
+      "room_description": "A scrap hatchet is here."
+    },
+    "power-drill": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "power drill",
+      "description": [
+        "A rugged power drill."
+      ],
+      "keywords": [
+        "power drill",
+        "drill",
+        "craft:power-drill"
+      ],
+      "room_description": "A power drill is here."
+    },
+    "iron-pickaxe": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "iron pickaxe",
+      "description": [
+        "An iron pickaxe."
+      ],
+      "keywords": [
+        "iron pickaxe",
+        "pickaxe",
+        "craft:iron-pickaxe"
+      ],
+      "room_description": "An iron pickaxe is here."
+    },
+    "soldering-iron": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "soldering iron",
+      "description": [
+        "A soldering iron."
+      ],
+      "keywords": [
+        "soldering iron",
+        "soldering",
+        "craft:soldering-iron"
+      ],
+      "room_description": "A soldering iron is here."
+    },
+    "auto-extractor-rig": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "auto-extractor rig",
+      "description": [
+        "A wearable auto-extractor rig."
+      ],
+      "keywords": [
+        "auto-extractor rig",
+        "extractor",
+        "rig",
+        "craft:auto-extractor-rig"
+      ],
+      "room_description": "An auto-extractor rig is here."
+    },
+    "smelter-core": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "smelter core",
+      "description": [
+        "A finished smelter core."
+      ],
+      "keywords": [
+        "smelter core",
+        "smelter",
+        "core",
+        "craft:smelter-core"
+      ],
+      "room_description": "A smelter core is here."
+    },
+    "gear-assembly": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "gear assembly",
+      "description": [
+        "A finished gear assembly."
+      ],
+      "keywords": [
+        "gear assembly",
+        "gear",
+        "craft:gear-assembly"
+      ],
+      "room_description": "A gear assembly is here."
+    },
+    "iron-plate": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "iron plate",
+      "description": [
+        "A finished iron plate."
+      ],
+      "keywords": [
+        "iron plate",
+        "plate",
+        "craft:iron-plate"
+      ],
+      "room_description": "An iron plate is here."
+    },
+    "reinforced-frame": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "reinforced frame",
+      "description": [
+        "A reinforced structural frame."
+      ],
+      "keywords": [
+        "reinforced frame",
+        "frame",
+        "craft:reinforced-frame"
+      ],
+      "room_description": "A reinforced frame is here."
+    },
+    "motor-assembly": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "motor assembly",
+      "description": [
+        "A finished motor assembly."
+      ],
+      "keywords": [
+        "motor assembly",
+        "motor",
+        "craft:motor-assembly"
+      ],
+      "room_description": "A motor assembly is here."
+    },
+    "control-unit": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "control unit",
+      "description": [
+        "A finished control unit."
+      ],
+      "keywords": [
+        "control unit",
+        "control",
+        "craft:control-unit"
+      ],
+      "room_description": "A control unit is here."
+    },
+    "hydraulic-press-module": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "hydraulic press module",
+      "description": [
+        "A hydraulic press module."
+      ],
+      "keywords": [
+        "hydraulic press module",
+        "hydraulic",
+        "press",
+        "craft:hydraulic-press-module"
+      ],
+      "room_description": "A hydraulic press module is here."
+    },
+    "alloy-plate": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "alloy plate",
+      "description": [
+        "A finished alloy plate."
+      ],
+      "keywords": [
+        "alloy plate",
+        "alloy",
+        "plate",
+        "craft:alloy-plate"
+      ],
+      "room_description": "An alloy plate is here."
+    },
+    "iron-ingot": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "iron ingot",
+      "description": [
+        "A solid iron ingot ready for further work."
+      ],
+      "keywords": [
+        "iron ingot",
+        "ingot",
+        "iron",
+        "craft:iron-ingot"
+      ],
+      "room_description": "An iron ingot is here."
+    },
+    "lumber-plank": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "lumber plank",
+      "description": [
+        "A planed lumber plank."
+      ],
+      "keywords": [
+        "lumber plank",
+        "lumber",
+        "plank",
+        "craft:lumber-plank"
+      ],
+      "room_description": "A lumber plank is here."
+    },
+    "work-bench": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "work bench",
+      "description": [
+        "A sturdy Foundry work bench."
+      ],
+      "keywords": [
+        "work bench",
+        "bench",
+        "workbench",
+        "craft:work-bench"
+      ],
+      "room_description": "A work bench is here."
+    },
+    "arc-smelter": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "arc smelter",
+      "description": [
+        "An industrial arc smelter."
+      ],
+      "keywords": [
+        "arc smelter",
+        "smelter",
+        "craft:arc-smelter"
+      ],
+      "room_description": "An arc smelter is here."
+    },
+    "foundry-bandsaw": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "foundry bandsaw",
+      "description": [
+        "A heavy Foundry bandsaw."
+      ],
+      "keywords": [
+        "foundry bandsaw",
+        "saw",
+        "craft:foundry-bandsaw"
+      ],
+      "room_description": "A foundry bandsaw is here."
+    },
+    "pressing-table": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "pressing table",
+      "description": [
+        "A powered pressing table."
+      ],
+      "keywords": [
+        "pressing table",
+        "press",
+        "table",
+        "craft:pressing-table"
+      ],
+      "room_description": "A pressing table is here."
+    },
+    "heavy-assembler": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "heavy assembler",
+      "description": [
+        "A heavy assembly rig."
+      ],
+      "keywords": [
+        "heavy assembler",
+        "assembler",
+        "craft:heavy-assembler"
+      ],
+      "room_description": "A heavy assembler is here."
+    },
+    "plasma-forge": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "plasma forge",
+      "description": [
+        "A plasma forge for apex alloys."
+      ],
+      "keywords": [
+        "plasma forge",
+        "forge",
+        "craft:plasma-forge"
+      ],
+      "room_description": "A plasma forge is here."
+    },
+    "steel-billet": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "steel billet",
+      "description": [
+        "A dense steel billet."
+      ],
+      "keywords": [
+        "steel billet",
+        "steel",
+        "billet",
+        "craft:steel-billet"
+      ],
+      "room_description": "A steel billet is here."
+    },
+    "copper-coil": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "copper coil",
+      "description": [
+        "A wound copper coil."
+      ],
+      "keywords": [
+        "copper coil",
+        "coil",
+        "copper",
+        "craft:copper-coil"
+      ],
+      "room_description": "A copper coil is here."
+    },
+    "servo-motor": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "servo motor",
+      "description": [
+        "A compact servo motor."
+      ],
+      "keywords": [
+        "servo motor",
+        "servo",
+        "motor",
+        "craft:servo-motor"
+      ],
+      "room_description": "A servo motor is here."
+    },
+    "slag-gear": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "slag gear",
+      "description": [
+        "A salvaged slag-caked gear."
+      ],
+      "keywords": [
+        "slag gear",
+        "slag",
+        "gear",
+        "craft:slag-gear"
+      ],
+      "room_description": "A slag gear is here."
+    },
+    "tough-hide": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "tough hide",
+      "description": [
+        "A tough cured hide."
+      ],
+      "keywords": [
+        "tough hide",
+        "hide",
+        "craft:tough-hide"
+      ],
+      "room_description": "A tough hide is here."
+    },
+    "titanium-ingot": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "titanium ingot",
+      "description": [
+        "A refined titanium ingot."
+      ],
+      "keywords": [
+        "titanium ingot",
+        "titanium",
+        "ingot",
+        "craft:titanium-ingot"
+      ],
+      "room_description": "A titanium ingot is here."
+    },
+    "foundry-wrench-mace": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "foundry wrench-mace",
+      "description": [
+        "A heavy wrench-mace built for scrap work."
+      ],
+      "keywords": [
+        "foundry wrench-mace",
+        "wrench-mace",
+        "mace",
+        "wrench",
+        "craft:foundry-wrench-mace"
+      ],
+      "room_description": "A foundry wrench-mace is here."
+    },
+    "scrapper-vest": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "scrapper vest",
+      "description": [
+        "A plated vest for salvage crews."
+      ],
+      "keywords": [
+        "scrapper vest",
+        "vest",
+        "scrapper",
+        "craft:scrapper-vest"
+      ],
+      "room_description": "A scrapper vest is here."
+    },
+    "foundry-power-maul": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "foundry power maul",
+      "description": [
+        "A powered maul for heavy fabrication."
+      ],
+      "keywords": [
+        "foundry power maul",
+        "maul",
+        "power maul",
+        "craft:foundry-power-maul"
+      ],
+      "room_description": "A foundry power maul is here."
+    },
+    "composite-scrap-armor": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "composite scrap armor",
+      "description": [
+        "Layered alloy armor from Foundry scrap."
+      ],
+      "keywords": [
+        "composite scrap armor",
+        "armor",
+        "composite",
+        "craft:composite-scrap-armor"
+      ],
+      "room_description": "Composite scrap armor is here."
+    },
+    "overclocked-flux-core": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "overclocked flux core",
+      "description": [
+        "An overclocked flux core."
+      ],
+      "keywords": [
+        "overclocked flux core",
+        "flux core",
+        "core",
+        "craft:overclocked-flux-core"
+      ],
+      "room_description": "An overclocked flux core is here."
+    },
+    "artificer-exo-blade": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "artificer exo-blade",
+      "description": [
+        "An artificer exo-blade."
+      ],
+      "keywords": [
+        "artificer exo-blade",
+        "exo-blade",
+        "blade",
+        "craft:artificer-exo-blade"
+      ],
+      "room_description": "An artificer exo-blade is here."
+    },
+    "titan-foundry-exosuit": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "titan foundry exo-suit",
+      "description": [
+        "A titan Foundry exo-suit."
+      ],
+      "keywords": [
+        "titan foundry exo-suit",
+        "exo-suit",
+        "exosuit",
+        "craft:titan-foundry-exosuit"
+      ],
+      "room_description": "A titan foundry exo-suit is here."
+    },
+    "scrap-skitterer-corpse": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "scrap skitterer corpse",
+      "description": [
+        "The remains of a scrap skitterer."
+      ],
+      "keywords": [
+        "scrap skitterer corpse",
+        "scrap skitterer",
+        "corpse",
+        "craft:scrap-skitterer-corpse"
+      ],
+      "room_description": "A scrap skitterer corpse is here."
+    },
+    "splinter-hound-corpse": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "splinter hound corpse",
+      "description": [
+        "The remains of a splinter hound."
+      ],
+      "keywords": [
+        "splinter hound corpse",
+        "splinter hound",
+        "corpse",
+        "craft:splinter-hound-corpse"
+      ],
+      "room_description": "A splinter hound corpse is here."
+    },
+    "rust-crawler-corpse": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "rust crawler corpse",
+      "description": [
+        "The remains of a rust crawler."
+      ],
+      "keywords": [
+        "rust crawler corpse",
+        "rust crawler",
+        "corpse",
+        "craft:rust-crawler-corpse"
+      ],
+      "room_description": "A rust crawler corpse is here."
+    },
+    "copper-beetle-corpse": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "copper beetle corpse",
+      "description": [
+        "The remains of a copper beetle."
+      ],
+      "keywords": [
+        "copper beetle corpse",
+        "copper beetle",
+        "corpse",
+        "craft:copper-beetle-corpse"
+      ],
+      "room_description": "A copper beetle corpse is here."
+    },
+    "quarry-drone-corpse": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "quarry drone corpse",
+      "description": [
+        "The remains of a quarry drone."
+      ],
+      "keywords": [
+        "quarry drone corpse",
+        "quarry drone",
+        "corpse",
+        "craft:quarry-drone-corpse"
+      ],
+      "room_description": "A quarry drone corpse is here."
+    },
+    "arc-sentinel-corpse": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "arc sentinel corpse",
+      "description": [
+        "The remains of a arc sentinel."
+      ],
+      "keywords": [
+        "arc sentinel corpse",
+        "arc sentinel",
+        "corpse",
+        "craft:arc-sentinel-corpse"
+      ],
+      "room_description": "A arc sentinel corpse is here."
+    },
+    "heavy-loader-bot-corpse": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "heavy loader bot corpse",
+      "description": [
+        "The remains of a heavy loader bot."
+      ],
+      "keywords": [
+        "heavy loader bot corpse",
+        "heavy loader bot",
+        "corpse",
+        "craft:heavy-loader-bot-corpse"
+      ],
+      "room_description": "A heavy loader bot corpse is here."
+    },
+    "slag-goliath-corpse": {
+      "condition": {
+        "quality": 100
+      },
+      "name": "slag goliath corpse",
+      "description": [
+        "The remains of a slag goliath."
+      ],
+      "keywords": [
+        "slag goliath corpse",
+        "slag goliath",
+        "corpse",
+        "craft:slag-goliath-corpse"
+      ],
+      "room_description": "A slag goliath corpse is here."
     }
   },
   "recipes": [
@@ -2272,6 +3166,760 @@
       "legacy_skills": {
         "woodworker": 1
       }
+    },
+    {
+      "id": "iron-ingot",
+      "name": "iron ingot",
+      "aliases": [
+        "iron ingot"
+      ],
+      "ingredients": {
+        "scrap-iron": 2,
+        "coal-chunk": 1
+      },
+      "tools": [
+        "work-bench"
+      ],
+      "products": {
+        "iron-ingot": 2
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 0
+    },
+    {
+      "id": "copper-wire",
+      "name": "copper wire",
+      "aliases": [
+        "copper wire"
+      ],
+      "ingredients": {
+        "raw-copper": 1
+      },
+      "tools": [
+        "work-bench"
+      ],
+      "products": {
+        "copper-wire": 2
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 0
+    },
+    {
+      "id": "lumber-plank",
+      "name": "lumber plank",
+      "aliases": [
+        "lumber plank"
+      ],
+      "ingredients": {
+        "rough-timber": 1
+      },
+      "tools": [
+        "work-bench"
+      ],
+      "products": {
+        "lumber-plank": 2
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 0
+    },
+    {
+      "id": "iron-plate",
+      "name": "iron plate",
+      "aliases": [
+        "iron plate"
+      ],
+      "ingredients": {
+        "iron-ingot": 1
+      },
+      "tools": [
+        "work-bench"
+      ],
+      "products": {
+        "iron-plate": 2
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 0
+    },
+    {
+      "id": "salvage-prybar",
+      "name": "salvage prybar",
+      "aliases": [
+        "salvage prybar",
+        "prybar"
+      ],
+      "ingredients": {
+        "iron-ingot": 2,
+        "lumber-plank": 1
+      },
+      "tools": [
+        "work-bench"
+      ],
+      "products": {
+        "salvage-prybar": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 0
+    },
+    {
+      "id": "scrap-hatchet",
+      "name": "scrap hatchet",
+      "aliases": [
+        "scrap hatchet",
+        "hatchet"
+      ],
+      "ingredients": {
+        "iron-plate": 2,
+        "lumber-plank": 1
+      },
+      "tools": [
+        "work-bench"
+      ],
+      "products": {
+        "scrap-hatchet": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 0
+    },
+    {
+      "id": "iron-pickaxe",
+      "name": "iron pickaxe",
+      "aliases": [
+        "iron pickaxe",
+        "pickaxe"
+      ],
+      "ingredients": {
+        "iron-ingot": 2,
+        "lumber-plank": 1,
+        "copper-wire": 1
+      },
+      "tools": [
+        "work-bench"
+      ],
+      "products": {
+        "iron-pickaxe": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 0
+    },
+    {
+      "id": "soldering-iron",
+      "name": "soldering iron",
+      "aliases": [
+        "soldering iron"
+      ],
+      "ingredients": {
+        "copper-wire": 2,
+        "iron-ingot": 1,
+        "lumber-plank": 1
+      },
+      "tools": [
+        "work-bench"
+      ],
+      "products": {
+        "soldering-iron": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 0
+    },
+    {
+      "id": "gear-assembly",
+      "name": "gear assembly",
+      "aliases": [
+        "gear assembly"
+      ],
+      "ingredients": {
+        "iron-plate": 2,
+        "copper-wire": 2
+      },
+      "tools": [
+        "work-bench"
+      ],
+      "products": {
+        "gear-assembly": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 0
+    },
+    {
+      "id": "gear-assembly-salvage",
+      "name": "salvage gear assembly",
+      "aliases": [
+        "salvage gear assembly",
+        "gear-assembly-salvage"
+      ],
+      "ingredients": {
+        "slag-gear": 1,
+        "iron-plate": 1
+      },
+      "tools": [
+        "work-bench"
+      ],
+      "products": {
+        "gear-assembly": 2
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 0
+    },
+    {
+      "id": "smelter-core",
+      "name": "smelter core",
+      "aliases": [
+        "smelter core"
+      ],
+      "ingredients": {
+        "iron-plate": 3,
+        "coal-chunk": 2,
+        "lumber-plank": 1
+      },
+      "tools": [
+        "work-bench"
+      ],
+      "products": {
+        "smelter-core": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 0
+    },
+    {
+      "id": "steel-billet",
+      "name": "steel billet",
+      "aliases": [
+        "steel billet"
+      ],
+      "ingredients": {
+        "iron-ingot": 2,
+        "coal-chunk": 1
+      },
+      "tools": [
+        "arc-smelter"
+      ],
+      "products": {
+        "steel-billet": 2
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 1
+    },
+    {
+      "id": "copper-coil",
+      "name": "copper coil",
+      "aliases": [
+        "copper coil"
+      ],
+      "ingredients": {
+        "copper-wire": 3
+      },
+      "tools": [
+        "pressing-table",
+        "soldering-iron"
+      ],
+      "products": {
+        "copper-coil": 2
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 1
+    },
+    {
+      "id": "circuit-board",
+      "name": "circuit board",
+      "aliases": [
+        "circuit board"
+      ],
+      "ingredients": {
+        "copper-coil": 2,
+        "iron-plate": 1
+      },
+      "tools": [
+        "pressing-table",
+        "soldering-iron"
+      ],
+      "products": {
+        "circuit-board": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 1
+    },
+    {
+      "id": "servo-motor",
+      "name": "servo motor",
+      "aliases": [
+        "servo motor"
+      ],
+      "ingredients": {
+        "copper-coil": 2,
+        "steel-billet": 1
+      },
+      "tools": [
+        "pressing-table",
+        "soldering-iron"
+      ],
+      "products": {
+        "servo-motor": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 1
+    },
+    {
+      "id": "rotary-saw",
+      "name": "rotary saw",
+      "aliases": [
+        "rotary saw"
+      ],
+      "ingredients": {
+        "steel-billet": 2,
+        "gear-assembly": 1,
+        "copper-coil": 1
+      },
+      "tools": [
+        "foundry-bandsaw",
+        "soldering-iron"
+      ],
+      "products": {
+        "rotary-saw": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 1
+    },
+    {
+      "id": "power-drill",
+      "name": "power drill",
+      "aliases": [
+        "power drill"
+      ],
+      "ingredients": {
+        "steel-billet": 2,
+        "servo-motor": 1,
+        "copper-coil": 1
+      },
+      "tools": [
+        "pressing-table",
+        "soldering-iron"
+      ],
+      "products": {
+        "power-drill": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 1
+    },
+    {
+      "id": "arc-welder",
+      "name": "arc welder",
+      "aliases": [
+        "arc welder"
+      ],
+      "ingredients": {
+        "copper-coil": 2,
+        "steel-billet": 2,
+        "power-cell": 1
+      },
+      "tools": [
+        "pressing-table",
+        "soldering-iron"
+      ],
+      "products": {
+        "arc-welder": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 1
+    },
+    {
+      "id": "reinforced-frame",
+      "name": "reinforced frame",
+      "aliases": [
+        "reinforced frame"
+      ],
+      "ingredients": {
+        "steel-billet": 2,
+        "iron-plate": 2,
+        "lumber-plank": 1
+      },
+      "tools": [
+        "pressing-table",
+        "soldering-iron"
+      ],
+      "products": {
+        "reinforced-frame": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 1
+    },
+    {
+      "id": "motor-assembly",
+      "name": "motor assembly",
+      "aliases": [
+        "motor assembly"
+      ],
+      "ingredients": {
+        "servo-motor": 1,
+        "copper-coil": 2,
+        "power-cell": 1
+      },
+      "tools": [
+        "pressing-table",
+        "arc-welder"
+      ],
+      "products": {
+        "motor-assembly": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 1
+    },
+    {
+      "id": "foundry-gunpowder",
+      "name": "gunpowder batch",
+      "aliases": [
+        "gunpowder batch",
+        "foundry gunpowder"
+      ],
+      "ingredients": {
+        "sulfur-crystal": 1,
+        "coal-chunk": 1
+      },
+      "tools": [
+        "work-bench"
+      ],
+      "products": {
+        "gram-of-gunpowder": 4
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 1
+    },
+    {
+      "id": "foundry-wrench-mace",
+      "name": "foundry wrench-mace",
+      "aliases": [
+        "foundry wrench-mace",
+        "wrench-mace"
+      ],
+      "ingredients": {
+        "steel-billet": 2,
+        "gear-assembly": 1,
+        "lumber-plank": 1
+      },
+      "tools": [
+        "pressing-table",
+        "soldering-iron"
+      ],
+      "products": {
+        "foundry-wrench-mace": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 1
+    },
+    {
+      "id": "scrapper-vest",
+      "name": "scrapper vest",
+      "aliases": [
+        "scrapper vest"
+      ],
+      "ingredients": {
+        "tough-hide": 2,
+        "iron-plate": 3
+      },
+      "tools": [
+        "work-bench",
+        "salvage-prybar"
+      ],
+      "products": {
+        "scrapper-vest": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 1
+    },
+    {
+      "id": "titanium-ingot",
+      "name": "titanium ingot",
+      "aliases": [
+        "titanium ingot"
+      ],
+      "ingredients": {
+        "titanium-ore": 2,
+        "coal-chunk": 1
+      },
+      "tools": [
+        "arc-smelter"
+      ],
+      "products": {
+        "titanium-ingot": 2
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 2
+    },
+    {
+      "id": "alloy-plate",
+      "name": "alloy plate",
+      "aliases": [
+        "alloy plate"
+      ],
+      "ingredients": {
+        "titanium-ingot": 2,
+        "steel-billet": 1
+      },
+      "tools": [
+        "heavy-assembler",
+        "arc-welder"
+      ],
+      "products": {
+        "alloy-plate": 2
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 2
+    },
+    {
+      "id": "control-unit",
+      "name": "control unit",
+      "aliases": [
+        "control unit"
+      ],
+      "ingredients": {
+        "circuit-board": 2,
+        "power-cell": 1,
+        "copper-coil": 1
+      },
+      "tools": [
+        "heavy-assembler",
+        "arc-welder"
+      ],
+      "products": {
+        "control-unit": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 2
+    },
+    {
+      "id": "hydraulic-press-module",
+      "name": "hydraulic press module",
+      "aliases": [
+        "hydraulic press module"
+      ],
+      "ingredients": {
+        "alloy-plate": 2,
+        "motor-assembly": 2
+      },
+      "tools": [
+        "heavy-assembler",
+        "power-drill"
+      ],
+      "products": {
+        "hydraulic-press-module": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 2
+    },
+    {
+      "id": "plasma-cutter",
+      "name": "plasma cutter",
+      "aliases": [
+        "plasma cutter"
+      ],
+      "ingredients": {
+        "alloy-plate": 2,
+        "flux-crystal": 1,
+        "control-unit": 1
+      },
+      "tools": [
+        "plasma-forge",
+        "arc-welder"
+      ],
+      "products": {
+        "plasma-cutter": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 2
+    },
+    {
+      "id": "auto-extractor-rig",
+      "name": "auto-extractor rig",
+      "aliases": [
+        "auto-extractor rig",
+        "extractor rig"
+      ],
+      "ingredients": {
+        "alloy-plate": 2,
+        "servo-motor": 2,
+        "control-unit": 1
+      },
+      "tools": [
+        "heavy-assembler",
+        "power-drill"
+      ],
+      "products": {
+        "auto-extractor-rig": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 2
+    },
+    {
+      "id": "foundry-power-maul",
+      "name": "foundry power maul",
+      "aliases": [
+        "foundry power maul"
+      ],
+      "ingredients": {
+        "alloy-plate": 3,
+        "motor-assembly": 1,
+        "steel-billet": 1
+      },
+      "tools": [
+        "heavy-assembler",
+        "arc-welder"
+      ],
+      "products": {
+        "foundry-power-maul": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 2
+    },
+    {
+      "id": "composite-scrap-armor",
+      "name": "composite scrap armor",
+      "aliases": [
+        "composite scrap armor"
+      ],
+      "ingredients": {
+        "alloy-plate": 4,
+        "reinforced-frame": 2
+      },
+      "tools": [
+        "heavy-assembler",
+        "arc-welder"
+      ],
+      "products": {
+        "composite-scrap-armor": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 2
+    },
+    {
+      "id": "overclocked-flux-core",
+      "name": "overclocked flux core",
+      "aliases": [
+        "overclocked flux core"
+      ],
+      "ingredients": {
+        "flux-crystal": 2,
+        "alloy-core": 2,
+        "control-unit": 1
+      },
+      "tools": [
+        "plasma-forge",
+        "plasma-cutter"
+      ],
+      "products": {
+        "overclocked-flux-core": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 3
+    },
+    {
+      "id": "artificer-exo-blade",
+      "name": "artificer exo-blade",
+      "aliases": [
+        "artificer exo-blade"
+      ],
+      "ingredients": {
+        "alloy-plate": 3,
+        "overclocked-flux-core": 1,
+        "steel-billet": 1
+      },
+      "tools": [
+        "plasma-forge",
+        "plasma-cutter"
+      ],
+      "products": {
+        "artificer-exo-blade": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 3
+    },
+    {
+      "id": "titan-foundry-exosuit",
+      "name": "titan foundry exo-suit",
+      "aliases": [
+        "titan foundry exo-suit",
+        "titan foundry exosuit"
+      ],
+      "ingredients": {
+        "alloy-plate": 6,
+        "overclocked-flux-core": 2,
+        "reinforced-frame": 2
+      },
+      "tools": [
+        "plasma-forge",
+        "plasma-cutter"
+      ],
+      "products": {
+        "titan-foundry-exosuit": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {},
+      "tier": 3
     }
   ],
   "reductions": [
@@ -2567,6 +4215,191 @@
       "legacy_skills": {
         "metalsmith": 1
       }
+    },
+    {
+      "id": "scrap-skitterer-corpse",
+      "name": "scrap skitterer corpse",
+      "aliases": [
+        "scrap skitterer corpse",
+        "corpse of the scrap skitterer",
+        "corpse of scrap skitterer",
+        "scrap-skitterer"
+      ],
+      "ingredients": {
+        "scrap-skitterer-corpse": 1
+      },
+      "tools": [
+        "salvage-prybar"
+      ],
+      "products": {
+        "scrap-iron": 1,
+        "copper-wire": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {}
+    },
+    {
+      "id": "splinter-hound-corpse",
+      "name": "splinter hound corpse",
+      "aliases": [
+        "splinter hound corpse",
+        "corpse of the splinter hound",
+        "corpse of splinter hound",
+        "splinter-hound"
+      ],
+      "ingredients": {
+        "splinter-hound-corpse": 1
+      },
+      "tools": [
+        "knife"
+      ],
+      "products": {
+        "tough-hide": 1,
+        "rough-timber": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {}
+    },
+    {
+      "id": "rust-crawler-corpse",
+      "name": "rust crawler corpse",
+      "aliases": [
+        "rust crawler corpse",
+        "corpse of the rust crawler",
+        "corpse of rust crawler",
+        "rust-crawler"
+      ],
+      "ingredients": {
+        "rust-crawler-corpse": 1
+      },
+      "tools": [
+        "salvage-prybar"
+      ],
+      "products": {
+        "scrap-iron": 1,
+        "slag-gear": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {}
+    },
+    {
+      "id": "copper-beetle-corpse",
+      "name": "copper beetle corpse",
+      "aliases": [
+        "copper beetle corpse",
+        "corpse of the copper beetle",
+        "corpse of copper beetle",
+        "copper-beetle"
+      ],
+      "ingredients": {
+        "copper-beetle-corpse": 1
+      },
+      "tools": [
+        "salvage-prybar"
+      ],
+      "products": {
+        "raw-copper": 1,
+        "copper-wire": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {}
+    },
+    {
+      "id": "quarry-drone-corpse",
+      "name": "quarry drone corpse",
+      "aliases": [
+        "quarry drone corpse",
+        "corpse of the quarry drone",
+        "corpse of quarry drone",
+        "quarry-drone"
+      ],
+      "ingredients": {
+        "quarry-drone-corpse": 1
+      },
+      "tools": [
+        "soldering-iron"
+      ],
+      "products": {
+        "circuit-board": 1,
+        "servo-motor": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {}
+    },
+    {
+      "id": "arc-sentinel-corpse",
+      "name": "arc sentinel corpse",
+      "aliases": [
+        "arc sentinel corpse",
+        "corpse of the arc sentinel",
+        "corpse of arc sentinel",
+        "arc-sentinel"
+      ],
+      "ingredients": {
+        "arc-sentinel-corpse": 1
+      },
+      "tools": [
+        "arc-welder"
+      ],
+      "products": {
+        "power-cell": 1,
+        "alloy-core": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {}
+    },
+    {
+      "id": "heavy-loader-bot-corpse",
+      "name": "heavy loader bot corpse",
+      "aliases": [
+        "heavy loader bot corpse",
+        "corpse of the heavy loader bot",
+        "corpse of heavy loader bot",
+        "heavy-loader-bot"
+      ],
+      "ingredients": {
+        "heavy-loader-bot-corpse": 1
+      },
+      "tools": [
+        "arc-welder"
+      ],
+      "products": {
+        "alloy-core": 1,
+        "flux-crystal": 1,
+        "servo-motor": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {}
+    },
+    {
+      "id": "slag-goliath-corpse",
+      "name": "slag goliath corpse",
+      "aliases": [
+        "slag goliath corpse",
+        "corpse of the slag goliath",
+        "corpse of slag goliath",
+        "slag-goliath"
+      ],
+      "ingredients": {
+        "slag-goliath-corpse": 1
+      },
+      "tools": [
+        "iron-pickaxe"
+      ],
+      "products": {
+        "titanium-ore": 2,
+        "alloy-core": 1
+      },
+      "unavailable": null,
+      "source": "foundry",
+      "legacy_skills": {}
     }
   ],
   "meals": {

@@ -96,6 +96,7 @@ pub struct Mud {
     disconnect_cursor: bevy::ecs::message::MessageCursor<DisconnectRequest>,
     buffers: HashMap<Entity, Vec<String>>,
     read_offsets: HashMap<Entity, usize>,
+    tick_step: Duration,
 }
 
 impl Mud {
@@ -187,7 +188,13 @@ impl Mud {
             disconnect_cursor,
             buffers: HashMap::new(),
             read_offsets: HashMap::new(),
+            tick_step: Duration::from_secs(1),
         }
+    }
+
+    /// Override the manual clock step used by each harness tick.
+    pub fn set_tick_step(&mut self, step: Duration) {
+        self.tick_step = step;
     }
 
     /// Advance one frame, recording any output. Called several times per
@@ -195,7 +202,7 @@ impl Mud {
     fn tick(&mut self) {
         {
             let mut time = self.app.world_mut().resource_mut::<Time>();
-            time.advance_by(Duration::from_secs(1));
+            time.advance_by(self.tick_step);
         }
         self.app.update();
         let collected: Vec<(Entity, String)> = {

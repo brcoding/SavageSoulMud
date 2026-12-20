@@ -1,0 +1,326 @@
+//! Foundry gathering nodes, cooldowns, and command routing.
+use bevy::prelude::*;
+use grim::components::Name as GrimName;
+use grim::events::InfoMessage;
+use grim::{Actor, Character, GrimId, StoredCharacter, StoredObject};
+use serde::Deserialize;
+use std::collections::{BTreeMap, HashMap, HashSet};
+mod gather;
+mod milestones;
+
+#[derive(Resource, Default)]
+pub(crate) struct NodeCooldowns(pub HashMap<(GrimId, Entity, String), f64>);
+
+#[derive(Deserialize, Clone)]
+pub(super) struct Catalog {
+    pub passive_bonus_tool: String,
+    pub nodes: BTreeMap<String, Node>,
+    pub tiers: Vec<Tier>,
+    pub contract: Contract,
+}
+#[derive(Deserialize, Clone)]
+pub(super) struct Node {
+    pub name: String,
+    pub item: String,
+    pub base_yield: usize,
+    pub cooldown_seconds: u64,
+    #[serde(default)]
+    pub required_tools: Vec<String>,
+    #[serde(default)]
+    pub tool_bonuses: Vec<ToolBonus>,
+    #[serde(default)]
+    pub bonus_chance_pct: u32,
+    #[serde(default)]
+    pub bonus_item: Option<String>,
+    pub harvest_text: String,
+    #[serde(default)]
+    pub bonus_text: String,
+}
+#[derive(Deserialize, Clone)]
+pub(super) struct ToolBonus {
+    pub tool: String,
+    pub bonus: usize,
+}
+#[derive(Deserialize, Clone)]
+pub(super) struct Tier {
+    pub name: String,
+    pub requirements: BTreeMap<String, usize>,
+    pub xp: i64,
+    pub credits: u64,
+    pub quest_points: u64,
+    pub quest_name: Option<String>,
+    pub unlock_summary: String,
+}
+#[derive(Deserialize, Clone)]
+pub(super) struct Contract {
+    pub name: String,
+    pub requirements: BTreeMap<String, usize>,
+    pub xp: i64,
+    pub credits: u64,
+}
+
+pub(super) fn load(world: &World) -> Result<Catalog, String> {
+    let path = world
+        .get_resource::<crate::seed::AreaBlueprintDir>()
+        .map(|d| {
+            d.0.parent()
+                .unwrap_or(&d.0)
+                .join("savage-soul/foundry.json")
+        })
+        .unwrap_or_else(|| "data/savage-soul/foundry.json".into());
+    let bytes = std::fs::read(path).map_err(|_| "Foundry data is unavailable.".to_string())?;
+    serde_json::from_slice(&bytes).map_err(|_| "The foundry catalog needs repair.".into())
+}
+
+pub(crate) fn player_tier(world: &World, actor: Entity) -> u32 {
+    world
+        .get::<Character>(actor)
+        .and_then(|c| c.game_state.get("foundry"))
+        .and_then(|v| v.get("tier"))
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0) as u32
+}
+
+pub(crate) fn command(
+    world: &mut World,
+    actor: Entity,
+    verb: &str,
+    arg: &str,
+) -> Result<(), String> {
+    match verb {
+        "gather" | "mine" | "chop" | "salvage" | "forage" => gather::gather_node(world, actor, arg),
+        "workshop" | "milestones" => milestones::status(world, actor),
+        "deliver" => milestones::deliver(world, actor, arg),
+        _ => Err("Unknown foundry command.".into()),
+    }
+}
+
+pub(super) fn say(world: &mut World, actor: Entity, text: String) -> Result<(), String> {
+    world.write_message(InfoMessage {
+        target: actor,
+        text,
+    });
+    Ok(())
+}
+
+pub(super) fn ready(world: &World, actor: Entity, verb: &str) -> Result<(), String> {
+    let soul = world
+        .get::<crate::savage_rules::SoulData>(actor)
+        .ok_or("Your character record is unavailable.")?;
+    if soul.is_incapacitated() {
+        return Err(format!("You cannot {verb} in your current condition."));
+    }
+    if crate::savage_soul::in_combat(world, actor) {
+        return Err(format!("Finish combat before you {verb}."));
+    }
+    Ok(())
+}
+
+pub(super) fn cooldown_left(ready_at: f64, now: f64) -> Option<f64> {
+    (now < ready_at).then_some(ready_at - now)
+}
+
+pub(super) fn best_tool(
+    catalog: &crate::crafting::Catalog,
+    pack: &[(Entity, grim::StoredObject)],
+    node: &Node,
+) -> (usize, Option<String>) {
+    let mut best = 0;
+    let mut used = None;
+    for entry in &node.tool_bonuses {
+        let carried = pack.iter().any(|(_, i)| {
+            !crate::crafting::expired(i) && crate::crafting::matches_item(catalog, i, &entry.tool)
+        });
+        if carried && entry.bonus > best {
+            best = entry.bonus;
+            used = Some(entry.tool.clone());
+        }
+    }
+    (best, used)
+}
+
+pub(super) fn harvest_yield(base: usize, tool_bonus: usize, passive: bool) -> usize {
+    base + tool_bonus + usize::from(passive)
+}
+
+pub(super) fn snapshot(world: &World, actor: Entity) -> Result<StoredCharacter, String> {
+    let mut character = world
+        .get::<Character>(actor)
+        .ok_or("Character data is unavailable.")?
+        .clone();
+    if let Some(soul) = world.get::<crate::savage_rules::SoulData>(actor) {
+        character.game_state.insert(
+            "savage_soul".into(),
+            serde_json::to_value(soul).map_err(|_| "Could not save character conditions.")?,
+        );
+    }
+    Ok(StoredCharacter::from_components(
+        world
+            .get::<GrimName>(actor)
+            .ok_or("Missing character name.")?,
+        world.get::<Actor>(actor).ok_or("Missing character data.")?,
+        &character,
+    ))
+}
+
+pub(super) fn harvest_reply(
+    node: &Node,
+    catalog: &crate::crafting::Catalog,
+    yielded: usize,
+    tool: Option<String>,
+    bonus_hit: bool,
+    pack: &[(Entity, grim::StoredObject)],
+    bonus: usize,
+) -> String {
+    let mut text = format!(
+        "{}. You gather {yielded} {}.",
+        node.harvest_text,
+        crate::crafting::display(catalog, &node.item)
+    );
+    if let Some(id) = tool {
+        text.push_str(&format!(
+            " You use {}.",
+            crate::crafting::display(catalog, &id)
+        ));
+    }
+    if bonus_hit && !node.bonus_text.is_empty() {
+        text.push(' ');
+        text.push_str(&node.bonus_text);
+    }
+    if let Some(tip) = node.tool_bonuses.iter().find(|t| {
+        t.bonus > bonus
+            && !pack
+                .iter()
+                .any(|(_, i)| crate::crafting::matches_item(catalog, i, &t.tool))
+    }) {
+        text.push_str(&format!(
+            " A {} would increase your yield.",
+            crate::crafting::display(catalog, &tip.tool)
+        ));
+    }
+    text
+}
+
+pub(super) fn persist_delivery(
+    world: &World,
+    actor: Entity,
+    character: &Character,
+    soul: &crate::savage_rules::SoulData,
+    pack: &[(Entity, StoredObject)],
+    removed: &HashSet<Entity>,
+) -> Result<(), String> {
+    let mut saved_character = character.clone();
+    saved_character.game_state.insert(
+        "savage_soul".into(),
+        serde_json::to_value(soul).map_err(|_| "Could not save character conditions.")?,
+    );
+    let mut saved = StoredCharacter::from_components(
+        world
+            .get::<GrimName>(actor)
+            .ok_or("Missing character name.")?,
+        world.get::<Actor>(actor).ok_or("Missing character data.")?,
+        &saved_character,
+    );
+    saved.inventory = pack
+        .iter()
+        .filter(|(e, _)| !removed.contains(e))
+        .map(|(_, o)| o.clone())
+        .collect();
+    crate::shop::persist(world, &saved)
+        .map_err(|_| "Could not save delivery. Your items have not changed.".into())
+}
+
+pub(super) fn apply_delivery(
+    world: &mut World,
+    actor: Entity,
+    character: Character,
+    soul: crate::savage_rules::SoulData,
+    removed: HashSet<Entity>,
+) {
+    world.entity_mut(actor).insert((character, soul));
+    for entity in removed {
+        world.despawn(entity);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use grim::StoredObject;
+
+    fn item(id: &str, name: &str) -> StoredObject {
+        StoredObject {
+            condition: None,
+            name: name.into(),
+            description: Vec::new(),
+            keywords: vec![format!("craft:{id}")],
+            room_description: String::new(),
+        }
+    }
+
+    fn node() -> Node {
+        Node {
+            name: "rusted hull pile".into(),
+            item: "scrap-iron".into(),
+            base_yield: 1,
+            cooldown_seconds: 15,
+            required_tools: vec![],
+            tool_bonuses: vec![
+                ToolBonus {
+                    tool: "plasma-cutter".into(),
+                    bonus: 3,
+                },
+                ToolBonus {
+                    tool: "salvage-prybar".into(),
+                    bonus: 1,
+                },
+            ],
+            bonus_chance_pct: 20,
+            bonus_item: Some("copper-wire".into()),
+            harvest_text: "You pry plates free from the rusted hull pile".into(),
+            bonus_text: "Motherlode!".into(),
+        }
+    }
+
+    #[test]
+    fn harvest_yield_adds_tool_and_passive_bonuses() {
+        assert_eq!(harvest_yield(1, 0, false), 1);
+        assert_eq!(harvest_yield(1, 3, false), 4);
+        assert_eq!(harvest_yield(1, 3, true), 5);
+    }
+
+    #[test]
+    fn cooldown_reports_remaining_time() {
+        assert_eq!(cooldown_left(15.0, 10.0), Some(5.0));
+        assert_eq!(cooldown_left(15.0, 15.0), None);
+        assert_eq!(cooldown_left(15.0, 16.0), None);
+    }
+
+    #[test]
+    fn best_carried_tool_picks_highest_bonus() {
+        let mut catalog = crate::crafting::Catalog::default();
+        catalog.items.insert(
+            "plasma-cutter".into(),
+            item("plasma-cutter", "plasma cutter"),
+        );
+        catalog.items.insert(
+            "salvage-prybar".into(),
+            item("salvage-prybar", "salvage prybar"),
+        );
+        let pack = vec![
+            (
+                Entity::from_bits(1),
+                item("salvage-prybar", "salvage prybar"),
+            ),
+            (Entity::from_bits(2), item("plasma-cutter", "plasma cutter")),
+        ];
+        let (bonus, tool) = best_tool(&catalog, &pack, &node());
+        assert_eq!(bonus, 3);
+        assert_eq!(tool.as_deref(), Some("plasma-cutter"));
+        let pry_only = vec![(
+            Entity::from_bits(1),
+            item("salvage-prybar", "salvage prybar"),
+        )];
+        assert_eq!(best_tool(&catalog, &pry_only, &node()).0, 1);
+    }
+}

@@ -1,0 +1,933 @@
+{
+  "id": "fd0000000001",
+  "slug": "foundry-works",
+  "name": "Southfield Foundry Works",
+  "canonical": true,
+  "rooms": [
+    {
+      "id": "fd0100000001",
+      "slug": "foundry-gate",
+      "name": "Foundry Gate",
+      "description": "A scorched gate opens onto the Southfield Foundry Works. East returns to the courtyard. West leads into the Foundry Concourse. A notice board is bolted beside the gate.",
+      "exits": {
+        "east": "701074ef9c7b",
+        "west": "fd0100000002"
+      },
+      "scenery": [
+        {
+          "name": "notice board",
+          "keywords": [
+            "board",
+            "notice",
+            "notice board",
+            "sign"
+          ],
+          "description": [
+            "The notice board lists the Foundry loop: gather scrap, timber, coal, and ore. Craft parts at the workstations. Reduce corpses into salvage. Check workshop for the next milestone. Deliver finished work at the HUB console."
+          ]
+        }
+      ],
+      "npcs": [],
+      "objects": []
+    },
+    {
+      "id": "fd0100000002",
+      "slug": "foundry-concourse",
+      "name": "Foundry Concourse",
+      "description": "The concourse is the hub of the works. East returns to the gate. West opens on the Assembly Floor. North leads to the Outer Salvage Yard. South is the Foundry Supply Crib. A HUB milestone console and a work bench stand in the middle of the floor.",
+      "exits": {
+        "east": "fd0100000001",
+        "west": "fd0100000004",
+        "north": "fd0100000006",
+        "south": "fd0100000003"
+      },
+      "scenery": [
+        {
+          "name": "HUB milestone console",
+          "keywords": [
+            "console",
+            "hub",
+            "milestone",
+            "milestone console",
+            "hub console",
+            "foundry:hub"
+          ],
+          "description": [
+            "The HUB milestone console tracks Foundry tiers. Use workshop to read your checklist, then deliver when the listed parts are ready."
+          ]
+        },
+        {
+          "name": "work bench",
+          "keywords": [
+            "bench",
+            "work bench",
+            "workbench",
+            "craft:work-bench"
+          ],
+          "description": [
+            "A heavy work bench scarred by years of salvage jobs."
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "name": "Foreman Rigs",
+          "keywords": [
+            "rigs",
+            "foreman",
+            "foreman rigs"
+          ],
+          "description": [
+            "Foreman Rigs keeps the works moving. He tells new hands to gather from the yard nodes, craft at the work bench, reduce corpses with the right tool, check workshop for the next list, and deliver at the HUB console."
+          ],
+          "room_description": "Foreman Rigs is here, watching the floor.",
+          "race": "human",
+          "gender": "male",
+          "level": 25,
+          "spawn": {
+            "max_alive": 1,
+            "movement": {
+              "mode": "stay",
+              "interval_seconds": 15,
+              "max_distance": 2,
+              "same_area": true
+            },
+            "respawn_seconds": 150
+          }
+        }
+      ],
+      "objects": []
+    },
+    {
+      "id": "fd0100000003",
+      "slug": "foundry-store",
+      "name": "Foundry Supply Crib",
+      "description": "Shelves of starter tools and tagged bins of trade stock fill the crib. North returns to the Foundry Concourse.",
+      "exits": {
+        "north": "fd0100000002"
+      },
+      "scenery": [],
+      "npcs": [
+        {
+          "name": "Quartermaster Wren",
+          "keywords": [
+            "wren",
+            "quartermaster",
+            "vendor",
+            "shopkeeper"
+          ],
+          "description": [
+            "Quartermaster Wren sells starter tools and buys surplus Foundry parts for credits."
+          ],
+          "room_description": "Quartermaster Wren is here, tallying stock.",
+          "race": "human",
+          "gender": "female",
+          "level": 25,
+          "spawn": {
+            "max_alive": 1,
+            "movement": {
+              "mode": "stay",
+              "interval_seconds": 15,
+              "max_distance": 2,
+              "same_area": true
+            },
+            "respawn_seconds": 150
+          },
+          "shop": {
+            "stock": [
+              {
+                "item": {
+                  "condition": {
+                    "quality": 100
+                  },
+                  "name": "salvage prybar",
+                  "description": [
+                    "A heavy salvage prybar."
+                  ],
+                  "keywords": [
+                    "salvage prybar",
+                    "prybar",
+                    "craft:salvage-prybar"
+                  ],
+                  "room_description": "A salvage prybar is here."
+                },
+                "buy_price": 15,
+                "sell_price": 7
+              },
+              {
+                "item": {
+                  "condition": {
+                    "quality": 100
+                  },
+                  "name": "scrap hatchet",
+                  "description": [
+                    "A scrap-built hatchet."
+                  ],
+                  "keywords": [
+                    "scrap hatchet",
+                    "hatchet",
+                    "craft:scrap-hatchet"
+                  ],
+                  "room_description": "A scrap hatchet is here."
+                },
+                "buy_price": 20,
+                "sell_price": 10
+              },
+              {
+                "item": {
+                  "condition": {
+                    "quality": 100
+                  },
+                  "name": "iron pickaxe",
+                  "description": [
+                    "An iron pickaxe."
+                  ],
+                  "keywords": [
+                    "iron pickaxe",
+                    "pickaxe",
+                    "craft:iron-pickaxe"
+                  ],
+                  "room_description": "An iron pickaxe is here."
+                },
+                "buy_price": 35,
+                "sell_price": 17
+              },
+              {
+                "item": {
+                  "condition": {
+                    "quality": 100
+                  },
+                  "name": "soldering iron",
+                  "description": [
+                    "A soldering iron."
+                  ],
+                  "keywords": [
+                    "soldering iron",
+                    "soldering",
+                    "craft:soldering-iron"
+                  ],
+                  "room_description": "A soldering iron is here."
+                },
+                "buy_price": 60,
+                "sell_price": 30
+              },
+              {
+                "item": {
+                  "condition": {
+                    "quality": 100
+                  },
+                  "name": "iron plate",
+                  "description": [
+                    "A finished iron plate."
+                  ],
+                  "keywords": [
+                    "iron plate",
+                    "plate",
+                    "craft:iron-plate"
+                  ],
+                  "room_description": "An iron plate is here."
+                },
+                "buy_price": 24,
+                "sell_price": 12
+              },
+              {
+                "item": {
+                  "condition": {
+                    "quality": 100
+                  },
+                  "name": "copper coil",
+                  "description": [
+                    "A wound copper coil."
+                  ],
+                  "keywords": [
+                    "copper coil",
+                    "coil",
+                    "copper",
+                    "craft:copper-coil"
+                  ],
+                  "room_description": "A copper coil is here."
+                },
+                "buy_price": 40,
+                "sell_price": 20
+              },
+              {
+                "item": {
+                  "condition": {
+                    "quality": 100
+                  },
+                  "name": "reinforced frame",
+                  "description": [
+                    "A reinforced structural frame."
+                  ],
+                  "keywords": [
+                    "reinforced frame",
+                    "frame",
+                    "craft:reinforced-frame"
+                  ],
+                  "room_description": "A reinforced frame is here."
+                },
+                "buy_price": 120,
+                "sell_price": 60
+              },
+              {
+                "item": {
+                  "condition": {
+                    "quality": 100
+                  },
+                  "name": "alloy plate",
+                  "description": [
+                    "A finished alloy plate."
+                  ],
+                  "keywords": [
+                    "alloy plate",
+                    "alloy",
+                    "plate",
+                    "craft:alloy-plate"
+                  ],
+                  "room_description": "An alloy plate is here."
+                },
+                "buy_price": 240,
+                "sell_price": 120
+              },
+              {
+                "item": {
+                  "condition": {
+                    "quality": 100
+                  },
+                  "name": "control unit",
+                  "description": [
+                    "A finished control unit."
+                  ],
+                  "keywords": [
+                    "control unit",
+                    "control",
+                    "craft:control-unit"
+                  ],
+                  "room_description": "A control unit is here."
+                },
+                "buy_price": 350,
+                "sell_price": 175
+              }
+            ]
+          }
+        }
+      ],
+      "objects": []
+    },
+    {
+      "id": "fd0100000004",
+      "slug": "foundry-assembly",
+      "name": "Assembly Floor",
+      "description": "The Assembly Floor holds an arc smelter, a foundry bandsaw, and a pressing table. East returns to the concourse. West leads to the Heavy Fabrication Bay.",
+      "exits": {
+        "east": "fd0100000002",
+        "west": "fd0100000005"
+      },
+      "scenery": [
+        {
+          "name": "arc smelter",
+          "keywords": [
+            "smelter",
+            "arc smelter",
+            "craft:arc-smelter"
+          ],
+          "description": [
+            "The arc smelter roars behind a heat shield."
+          ]
+        },
+        {
+          "name": "foundry bandsaw",
+          "keywords": [
+            "foundry bandsaw",
+            "saw",
+            "craft:foundry-bandsaw"
+          ],
+          "description": [
+            "The foundry bandsaw waits under a scarred guard."
+          ]
+        },
+        {
+          "name": "pressing table",
+          "keywords": [
+            "press",
+            "pressing table",
+            "table",
+            "craft:pressing-table"
+          ],
+          "description": [
+            "The pressing table is bolted to the floor."
+          ]
+        }
+      ],
+      "npcs": [],
+      "objects": []
+    },
+    {
+      "id": "fd0100000005",
+      "slug": "foundry-heavy-bay",
+      "name": "Heavy Fabrication Bay",
+      "description": "The Heavy Fabrication Bay houses a heavy assembler and a plasma forge. East returns to the Assembly Floor. South drops into the Deep Quarry Trench.",
+      "exits": {
+        "east": "fd0100000004",
+        "south": "fd010000000a"
+      },
+      "scenery": [
+        {
+          "name": "heavy assembler",
+          "keywords": [
+            "assembler",
+            "heavy assembler",
+            "craft:heavy-assembler"
+          ],
+          "description": [
+            "The heavy assembler hangs from a gantry."
+          ]
+        },
+        {
+          "name": "plasma forge",
+          "keywords": [
+            "forge",
+            "plasma forge",
+            "craft:plasma-forge"
+          ],
+          "description": [
+            "The plasma forge burns white behind thick glass."
+          ]
+        }
+      ],
+      "npcs": [],
+      "objects": []
+    },
+    {
+      "id": "fd0100000006",
+      "slug": "foundry-salvage-yard",
+      "name": "Outer Salvage Yard",
+      "description": "Rusted hull plates are stacked across the yard. South returns to the concourse. North is the Shattered Timber Yard. West is the Collapsed Scrap Heap. East is the Exposed Copper Cut.",
+      "exits": {
+        "south": "fd0100000002",
+        "north": "fd0100000007",
+        "west": "fd0100000008",
+        "east": "fd0100000009"
+      },
+      "scenery": [
+        {
+          "name": "rusted hull pile",
+          "keywords": [
+            "hull",
+            "pile",
+            "scrap",
+            "rusted hull pile",
+            "node:rusted-hull"
+          ],
+          "description": [
+            "A rusted hull pile waits to be pried apart."
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "name": "scrap skitterer",
+          "keywords": [
+            "skitterer",
+            "scrap skitterer",
+            "scrap-skitterer",
+            "bot"
+          ],
+          "description": [
+            "A small scrap skitterer picks through the hull plates."
+          ],
+          "room_description": "A scrap skitterer clicks across the yard.",
+          "race": "bot",
+          "gender": "neutral",
+          "level": 2,
+          "spawn": {
+            "max_alive": 1,
+            "movement": {
+              "mode": "stay",
+              "interval_seconds": 15,
+              "max_distance": 2,
+              "same_area": true
+            },
+            "respawn_seconds": 45
+          },
+          "soul": {
+            "total_xp": 0,
+            "size": 1,
+            "mass": 1,
+            "attribute_modifiers": {
+              "body": 2,
+              "melee_attack": -1,
+              "defense": -2
+            }
+          },
+          "combat_behavior": {
+            "can_be_trampled": true,
+            "xp_reward": 15
+          }
+        }
+      ],
+      "objects": []
+    },
+    {
+      "id": "fd0100000007",
+      "slug": "foundry-timber-yard",
+      "name": "Shattered Timber Yard",
+      "description": "Split beams lie in wet stacks. South returns to the Outer Salvage Yard.",
+      "exits": {
+        "south": "fd0100000006"
+      },
+      "scenery": [
+        {
+          "name": "seasoned beam stack",
+          "keywords": [
+            "beam",
+            "beams",
+            "timber",
+            "stack",
+            "seasoned beam stack",
+            "node:timber-stack"
+          ],
+          "description": [
+            "A seasoned beam stack still holds usable timber."
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "name": "splinter hound",
+          "keywords": [
+            "hound",
+            "splinter hound",
+            "splinter-hound"
+          ],
+          "description": [
+            "A splinter hound guards the timber stacks."
+          ],
+          "room_description": "A splinter hound prowls the stacks.",
+          "race": "beast",
+          "gender": "neutral",
+          "level": 3,
+          "spawn": {
+            "max_alive": 1,
+            "movement": {
+              "mode": "stay",
+              "interval_seconds": 15,
+              "max_distance": 2,
+              "same_area": true
+            },
+            "respawn_seconds": 45
+          },
+          "soul": {
+            "total_xp": 0,
+            "size": 2,
+            "mass": 2,
+            "attribute_modifiers": {
+              "body": 2,
+              "melee_attack": 0,
+              "defense": -1
+            }
+          },
+          "combat_behavior": {
+            "xp_reward": 20
+          }
+        }
+      ],
+      "objects": []
+    },
+    {
+      "id": "fd0100000008",
+      "slug": "foundry-scrap-heap",
+      "name": "Collapsed Scrap Heap",
+      "description": "A collapsed heap of slag and coal spills across the cut. East returns to the Outer Salvage Yard.",
+      "exits": {
+        "east": "fd0100000006"
+      },
+      "scenery": [
+        {
+          "name": "coal and slag seam",
+          "keywords": [
+            "coal",
+            "slag",
+            "seam",
+            "coal and slag seam",
+            "node:coal-seam"
+          ],
+          "description": [
+            "A coal and slag seam shows through the heap."
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "name": "rust crawler",
+          "keywords": [
+            "crawler",
+            "rust crawler",
+            "rust-crawler"
+          ],
+          "description": [
+            "A rust crawler burrows through the slag."
+          ],
+          "room_description": "A rust crawler scrapes through the heap.",
+          "race": "beast",
+          "gender": "neutral",
+          "level": 3,
+          "spawn": {
+            "max_alive": 1,
+            "movement": {
+              "mode": "stay",
+              "interval_seconds": 15,
+              "max_distance": 2,
+              "same_area": true
+            },
+            "respawn_seconds": 45
+          },
+          "soul": {
+            "total_xp": 0,
+            "size": 2,
+            "mass": 2,
+            "attribute_modifiers": {
+              "body": 3,
+              "melee_attack": 0,
+              "defense": -1
+            }
+          },
+          "combat_behavior": {
+            "xp_reward": 25
+          }
+        }
+      ],
+      "objects": []
+    },
+    {
+      "id": "fd0100000009",
+      "slug": "foundry-copper-cut",
+      "name": "Exposed Copper Cut",
+      "description": "Green copper stains the cut wall. West returns to the Outer Salvage Yard.",
+      "exits": {
+        "west": "fd0100000006"
+      },
+      "scenery": [
+        {
+          "name": "green copper vein",
+          "keywords": [
+            "copper",
+            "vein",
+            "ore",
+            "green copper vein",
+            "node:copper-vein"
+          ],
+          "description": [
+            "A green copper vein runs through the cut."
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "name": "copper beetle",
+          "keywords": [
+            "beetle",
+            "copper beetle",
+            "copper-beetle"
+          ],
+          "description": [
+            "A copper beetle clings to the vein."
+          ],
+          "room_description": "A copper beetle clicks on the vein.",
+          "race": "beast",
+          "gender": "neutral",
+          "level": 4,
+          "spawn": {
+            "max_alive": 1,
+            "movement": {
+              "mode": "stay",
+              "interval_seconds": 15,
+              "max_distance": 2,
+              "same_area": true
+            },
+            "respawn_seconds": 45
+          },
+          "soul": {
+            "total_xp": 0,
+            "size": 2,
+            "mass": 2,
+            "attribute_modifiers": {
+              "body": 3,
+              "melee_attack": 1,
+              "defense": 0
+            }
+          },
+          "combat_behavior": {
+            "xp_reward": 30
+          }
+        }
+      ],
+      "objects": []
+    },
+    {
+      "id": "fd010000000a",
+      "slug": "foundry-deep-quarry",
+      "name": "Deep Quarry Trench",
+      "description": "The trench walls glitter with heavy ore. North climbs to the Heavy Fabrication Bay. East leads to the Capacitor Ruin.",
+      "exits": {
+        "north": "fd0100000005",
+        "east": "fd010000000b"
+      },
+      "scenery": [
+        {
+          "name": "titanium ore outcrop",
+          "keywords": [
+            "titanium",
+            "ore",
+            "outcrop",
+            "titanium ore outcrop",
+            "node:titanium-outcrop"
+          ],
+          "description": [
+            "A titanium ore outcrop juts from the trench wall."
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "name": "quarry drone",
+          "keywords": [
+            "drone",
+            "quarry drone",
+            "quarry-drone",
+            "bot"
+          ],
+          "description": [
+            "A quarry drone patrols the trench."
+          ],
+          "room_description": "A quarry drone hovers over the trench.",
+          "race": "bot",
+          "gender": "neutral",
+          "level": 7,
+          "spawn": {
+            "max_alive": 1,
+            "movement": {
+              "mode": "stay",
+              "interval_seconds": 15,
+              "max_distance": 2,
+              "same_area": true
+            },
+            "respawn_seconds": 60
+          },
+          "soul": {
+            "total_xp": 0,
+            "size": 3,
+            "mass": 3,
+            "attribute_modifiers": {
+              "body": 4,
+              "melee_attack": 2,
+              "defense": 1
+            }
+          },
+          "combat_behavior": {
+            "xp_reward": 55
+          }
+        }
+      ],
+      "objects": []
+    },
+    {
+      "id": "fd010000000b",
+      "slug": "foundry-capacitor-ruin",
+      "name": "Capacitor Ruin",
+      "description": "Broken capacitor racks still tick with charge. West returns to the Deep Quarry Trench. East leads to the Reactor Conduit Vault. South drops into the Slag Pit Nest.",
+      "exits": {
+        "west": "fd010000000a",
+        "east": "fd010000000c",
+        "south": "fd010000000d"
+      },
+      "scenery": [
+        {
+          "name": "live capacitor bank",
+          "keywords": [
+            "capacitor",
+            "bank",
+            "live capacitor bank",
+            "node:capacitor-bank"
+          ],
+          "description": [
+            "A live capacitor bank still holds charged cells."
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "name": "arc sentinel",
+          "keywords": [
+            "sentinel",
+            "arc sentinel",
+            "arc-sentinel",
+            "bot"
+          ],
+          "description": [
+            "An arc sentinel guards the capacitor racks."
+          ],
+          "room_description": "An arc sentinel crackles beside the racks.",
+          "race": "bot",
+          "gender": "neutral",
+          "level": 9,
+          "spawn": {
+            "max_alive": 1,
+            "movement": {
+              "mode": "stay",
+              "interval_seconds": 15,
+              "max_distance": 2,
+              "same_area": true
+            },
+            "respawn_seconds": 60
+          },
+          "soul": {
+            "total_xp": 0,
+            "size": 4,
+            "mass": 4,
+            "attribute_modifiers": {
+              "body": 5,
+              "melee_attack": 3,
+              "defense": 2
+            }
+          },
+          "combat_behavior": {
+            "xp_reward": 75
+          }
+        }
+      ],
+      "objects": []
+    },
+    {
+      "id": "fd010000000c",
+      "slug": "foundry-reactor-vault",
+      "name": "Reactor Conduit Vault",
+      "description": "Overcharged conduits line the vault. West returns to the Capacitor Ruin.",
+      "exits": {
+        "west": "fd010000000b"
+      },
+      "scenery": [
+        {
+          "name": "overcharged conduit",
+          "keywords": [
+            "conduit",
+            "reactor",
+            "overcharged conduit",
+            "node:reactor-conduit"
+          ],
+          "description": [
+            "An overcharged conduit pulses with flux light."
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "name": "heavy loader bot",
+          "keywords": [
+            "loader",
+            "bot",
+            "heavy loader",
+            "heavy loader bot",
+            "heavy-loader-bot"
+          ],
+          "description": [
+            "A heavy loader bot blocks the vault aisle."
+          ],
+          "room_description": "A heavy loader bot stands in the vault.",
+          "race": "bot",
+          "gender": "neutral",
+          "level": 12,
+          "spawn": {
+            "max_alive": 1,
+            "movement": {
+              "mode": "stay",
+              "interval_seconds": 15,
+              "max_distance": 2,
+              "same_area": true
+            },
+            "respawn_seconds": 75
+          },
+          "soul": {
+            "total_xp": 0,
+            "size": 5,
+            "mass": 6,
+            "attribute_modifiers": {
+              "body": 6,
+              "melee_attack": 4,
+              "defense": 2
+            }
+          },
+          "combat_behavior": {
+            "xp_reward": 110
+          }
+        }
+      ],
+      "objects": []
+    },
+    {
+      "id": "fd010000000d",
+      "slug": "foundry-slag-pit",
+      "name": "Slag Pit Nest",
+      "description": "Heat rolls up from the slag pit. North climbs back to the Capacitor Ruin.",
+      "exits": {
+        "north": "fd010000000b"
+      },
+      "scenery": [
+        {
+          "name": "crystalline sulfur vent",
+          "keywords": [
+            "sulfur",
+            "vent",
+            "crystal",
+            "crystalline sulfur vent",
+            "node:sulfur-vent"
+          ],
+          "description": [
+            "A crystalline sulfur vent crusts the pit rim."
+          ]
+        }
+      ],
+      "npcs": [
+        {
+          "name": "slag goliath",
+          "keywords": [
+            "goliath",
+            "slag goliath",
+            "slag-goliath"
+          ],
+          "description": [
+            "A slag goliath hunches in the pit."
+          ],
+          "room_description": "A slag goliath waits in the pit.",
+          "race": "beast",
+          "gender": "neutral",
+          "level": 10,
+          "spawn": {
+            "max_alive": 1,
+            "movement": {
+              "mode": "stay",
+              "interval_seconds": 15,
+              "max_distance": 2,
+              "same_area": true
+            },
+            "respawn_seconds": 75
+          },
+          "soul": {
+            "total_xp": 0,
+            "size": 5,
+            "mass": 5,
+            "attribute_modifiers": {
+              "body": 6,
+              "melee_attack": 3,
+              "defense": 2
+            }
+          },
+          "combat_behavior": {
+            "xp_reward": 90
+          }
+        }
+      ],
+      "objects": []
+    }
+  ]
+}

@@ -109,6 +109,7 @@ impl Plugin for SavageSoulPlugin {
             .init_resource::<Battles>()
             .init_resource::<Resting>()
             .init_resource::<crate::royal_oak::Progress>()
+            .init_resource::<crate::foundry::NodeCooldowns>()
             .add_systems(
                 Update,
                 (

@@ -878,6 +878,34 @@
     "file": "crafting.md"
   },
   {
+    "id": "foundry",
+    "title": "Southfield Foundry Works",
+    "category": "Guides",
+    "aliases": [
+      "foundry works",
+      "workshop",
+      "milestones",
+      "deliver",
+      "southfield foundry"
+    ],
+    "wizard": false,
+    "file": "foundry.md"
+  },
+  {
+    "id": "gather",
+    "title": "Gathering Foundry nodes",
+    "category": "Commands",
+    "aliases": [
+      "mine",
+      "chop",
+      "salvage",
+      "forage",
+      "nodes"
+    ],
+    "wizard": false,
+    "file": "gather.md"
+  },
+  {
     "id": "morlock-lenses",
     "title": "The Morlock optical machine",
     "category": "Exploration",

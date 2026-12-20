@@ -21,11 +21,12 @@
       "id": "701074ef9c7b",
       "slug": "southfieldcityeast02",
       "name": "East Southfield",
-      "description": "A small courtyard is nicely paved which stands out in a stark contrast to the wastelands that invades in from the east. To the north a small restaurant spills out on to the courtyard. To the south a metalshop has various wares hanging from racks that can be seen from here.",
+      "description": "A small courtyard is nicely paved which stands out in a stark contrast to the wastelands that invades in from the east. To the north a small restaurant spills out on to the courtyard. To the south a metalshop has various wares hanging from racks that can be seen from here. To the west the Southfield Foundry Works throws heat and noise across the courtyard.",
       "exits": {
         "north": "0722dda27470",
         "east": "b84876414811",
-        "south": "67e715cf61db"
+        "south": "67e715cf61db",
+        "west": "fd0100000001"
       },
       "scenery": [],
       "npcs": [],
@@ -397,7 +398,7 @@
             "chef"
           ],
           "description": [
-            "Chef Françoise is wearing a simple black smock and an enormous white hat that along with his name gives him the credentials to be a critical success in the culinary arts. Make sure you ask francoise help."
+            "Chef Fran\u00e7oise is wearing a simple black smock and an enormous white hat that along with his name gives him the credentials to be a critical success in the culinary arts. Make sure you ask francoise help."
           ],
           "room_description": "Chef Francoise.",
           "race": "human",

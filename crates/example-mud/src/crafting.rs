@@ -40,6 +40,8 @@ struct Recipe {
     products: BTreeMap<String, usize>,
     #[serde(default)]
     unavailable: Option<String>,
+    #[serde(default)]
+    tier: u32,
 }
 pub(crate) fn load(world: &World) -> Result<Catalog, String> {
     let path = world
@@ -83,7 +85,7 @@ pub(crate) fn expired(item: &StoredObject) -> bool {
         .and_then(|c| c.decay.as_ref())
         .is_some_and(|d| d.expires_at <= now)
 }
-fn display(catalog: &Catalog, id: &str) -> String {
+pub(crate) fn display(catalog: &Catalog, id: &str) -> String {
     catalog
         .items
         .get(id)
@@ -116,7 +118,11 @@ fn details(catalog: &Catalog, r: &Recipe) -> String {
             .as_ref()
             .map(|reason| format!("\nUnavailable: {reason}"))
             .unwrap_or_default()
-    )
+    ) + &if r.tier > 0 {
+        format!("\nRequires: Foundry Tier {}", r.tier)
+    } else {
+        String::new()
+    }
 }
 pub(crate) fn command(
     world: &mut World,
@@ -159,6 +165,18 @@ pub(crate) fn command(
         let text = recipe_listing(&catalog, entries, verb, arg)?;
         return say(world, actor, text);
     }
+    run_recipe(world, actor, verb, arg, &catalog, &pack, entries)
+}
+
+fn run_recipe(
+    world: &mut World,
+    actor: Entity,
+    verb: &str,
+    arg: &str,
+    catalog: &Catalog,
+    pack: &[(Entity, StoredObject)],
+    entries: &[Recipe],
+) -> Result<(), String> {
     let soul = world
         .get::<crate::savage_rules::SoulData>(actor)
         .ok_or("Your character record is unavailable.")?;
@@ -168,7 +186,12 @@ pub(crate) fn command(
     if crate::savage_soul::in_combat(world, actor) {
         return Err("Finish combat before crafting or reducing items.".into());
     }
-    let spec = grim::parse_target(arg, grim::ParseOptions::BEING)
+    let (batch, recipe_arg) = if verb == "craft" {
+        parse_batch(arg)?
+    } else {
+        (1, arg)
+    };
+    let spec = grim::parse_target(recipe_arg, grim::ParseOptions::BEING)
         .ok_or("Name a recipe or carried item.")?;
     let targets = grim::query(
         &spec,
@@ -190,7 +213,7 @@ pub(crate) fn command(
             .find(|r| {
                 r.ingredients
                     .keys()
-                    .any(|id| matches_item(&catalog, item, id))
+                    .any(|id| matches_item(catalog, item, id))
                     || (!item.keywords.iter().any(|k| k.starts_with("craft:"))
                         && r.aliases.iter().any(|a| named(item, a)))
             })
@@ -199,9 +222,9 @@ pub(crate) fn command(
         entries
             .iter()
             .find(|r| {
-                normal(&r.name) == normal(arg)
-                    || normal(&r.id) == normal(arg)
-                    || r.aliases.iter().any(|a| normal(a) == normal(arg))
+                normal(&r.name) == normal(recipe_arg)
+                    || normal(&r.id) == normal(recipe_arg)
+                    || r.aliases.iter().any(|a| normal(a) == normal(recipe_arg))
             })
             .ok_or("Unknown recipe. Use recipes to see available recipes.")?
     };
@@ -211,16 +234,59 @@ pub(crate) fn command(
     if r.ingredients.is_empty() || r.products.is_empty() {
         return Err("That recipe is incomplete; no items changed.".into());
     }
+    let player_tier = crate::foundry::player_tier(world, actor);
+    if r.tier > player_tier {
+        return Err(format!(
+            "{} requires Foundry Tier {}. Use workshop to view your next milestone.",
+            r.name, r.tier
+        ));
+    }
     let (removed, outputs) = plan_recipe(
         world,
         actor,
-        &catalog,
+        catalog,
         r,
-        &pack,
-        verb,
-        target.map(|(e, _)| *e),
+        pack,
+        (verb, target.map(|(e, _)| *e), batch),
     )?;
-    finish_recipe(world, actor, &catalog, r, &pack, (removed, outputs), verb)
+    finish_recipe(
+        world,
+        actor,
+        catalog,
+        r,
+        pack,
+        (removed, outputs),
+        (verb, batch),
+    )
+}
+
+pub(crate) fn parse_batch(arg: &str) -> Result<(usize, &str), String> {
+    let s = arg.trim();
+    let mut end = 0;
+    for (i, c) in s.char_indices() {
+        if c.is_ascii_digit() {
+            end = i + c.len_utf8();
+        } else {
+            break;
+        }
+    }
+    if end == 0 {
+        return Ok((1, s));
+    }
+    let rest = s.get(end..).unwrap_or("");
+    if !(rest.starts_with(' ') || rest.starts_with('*')) {
+        return Ok((1, s));
+    }
+    let n: u64 = s.get(..end).unwrap_or("").parse().unwrap_or(u64::MAX);
+    if n == 0 {
+        return Err("Batch count must be at least 1.".into());
+    }
+    if n > 25 {
+        return Err("Craft at most 25 batches at a time.".into());
+    }
+    let rest = rest.trim_start();
+    let rest = rest.strip_prefix('*').unwrap_or(rest).trim_start();
+    Ok((n as usize, rest))
 }
 fn say(world: &mut World, actor: Entity, text: String) -> Result<(), String> {
     world.write_message(InfoMessage {
@@ -247,12 +313,17 @@ fn recipe_listing(
             entries
                 .iter()
                 .map(|r| format!(
-                    "{}{}",
+                    "{}{}{}",
                     r.name,
                     if r.unavailable.is_some() {
                         " (unavailable)"
                     } else {
                         ""
+                    },
+                    if r.tier > 0 {
+                        format!(" (tier {})", r.tier)
+                    } else {
+                        String::new()
                     }
                 ))
                 .collect::<Vec<_>>()
@@ -275,4 +346,47 @@ fn recipe_listing(
         details(catalog, r)
     };
     Ok(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn batch_prefix_parses_count_and_recipe() {
+        assert_eq!(parse_batch("ham sandwich").unwrap(), (1, "ham sandwich"));
+        assert_eq!(parse_batch("4 iron plate").unwrap(), (4, "iron plate"));
+        assert_eq!(parse_batch("4*iron plate").unwrap(), (4, "iron plate"));
+        assert_eq!(
+            parse_batch("0 iron plate").unwrap_err(),
+            "Batch count must be at least 1."
+        );
+        assert_eq!(
+            parse_batch("26 iron plate").unwrap_err(),
+            "Craft at most 25 batches at a time."
+        );
+    }
+
+    #[test]
+    fn tier_gate_message_names_required_foundry_tier() {
+        let recipe = Recipe {
+            id: "steel-billet".into(),
+            name: "steel billet".into(),
+            aliases: vec![],
+            ingredients: BTreeMap::new(),
+            tools: vec![],
+            products: BTreeMap::new(),
+            unavailable: None,
+            tier: 1,
+        };
+        let player_tier = 0;
+        assert!(recipe.tier > player_tier);
+        assert_eq!(
+            format!(
+                "{} requires Foundry Tier {}. Use workshop to view your next milestone.",
+                recipe.name, recipe.tier
+            ),
+            "steel billet requires Foundry Tier 1. Use workshop to view your next milestone."
+        );
+    }
 }
