@@ -328,6 +328,10 @@ fn dispatch_immediate(
             return Ok(true);
         }
         "activate" => return (crate::royal_oak::activate(world, actor, arg)).map(|_| true),
+        "inventory" => {
+            crate::inventory::show(world, actor);
+            return Ok(true);
+        }
         "soulboy" => return (crate::soulboy::command(world, actor, arg)).map(|_| true),
         "autowalk" => return (crate::soulboy::walk_command(world, actor, arg)).map(|_| true),
         "read_work_slip" => return crate::foundry::read_work_slip(world, actor, arg).map(|_| true),
@@ -354,11 +358,8 @@ fn dispatch_immediate(
             return Ok(true);
         }
         "races" => {
-            crate::species::command(
-                world,
-                actor,
-                if arg.trim().is_empty() { "list" } else { arg },
-            );
+            let list = if arg.trim().is_empty() { "list" } else { arg };
+            crate::species::command(world, actor, list);
             return Ok(true);
         }
         "score" | "stats" => {

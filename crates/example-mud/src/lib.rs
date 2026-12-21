@@ -30,6 +30,7 @@ mod preferences;
 
 mod crafting;
 mod foundry;
+mod inventory;
 
 mod morlock;
 

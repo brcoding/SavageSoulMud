@@ -83,6 +83,18 @@ pub(crate) fn register(app: &mut App) {
         return;
     };
     register_words(&mut registry, GAME_WORDS);
+    registry.replace("inventory", |_| {
+        Some(Command::SavageSoul {
+            verb: "inventory".into(),
+            arg: String::new(),
+        })
+    });
+    registry.replace("inv", |_| {
+        Some(Command::SavageSoul {
+            verb: "inventory".into(),
+            arg: String::new(),
+        })
+    });
     registry.register("sb", |rest| {
         Some(Command::SavageSoul {
             verb: "soulboy".into(),
@@ -322,6 +334,15 @@ mod tests {
             Some(Command::Move {
                 direction: Cardinal::South
             })
+        );
+        assert!(
+            matches!(registry.resolve("i", ""), Some(Command::SavageSoul { verb, .. }) if verb == "inventory")
+        );
+        assert!(
+            matches!(registry.resolve("inv", ""), Some(Command::SavageSoul { verb, .. }) if verb == "inventory")
+        );
+        assert!(
+            matches!(registry.resolve("inventory", ""), Some(Command::SavageSoul { verb, .. }) if verb == "inventory")
         );
     }
 }

@@ -129,7 +129,7 @@ pub(super) fn dispatch(
         })),
         "pack" | "inv" | "inventory" | "bag" | "items" => {
             Some(gated(world, actor, |world, actor| {
-                emit(world, actor, Command::Inventory);
+                crate::inventory::show(world, actor);
                 Ok(())
             }))
         }
