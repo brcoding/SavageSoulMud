@@ -1,7 +1,7 @@
 //! Auto-walk tick: cancel on manual movement and take the next step.
 use super::autowalk::{
-    can_walk, cancel, now, stop_with, visible_closed_door, AutoWalk, AutoWalks, PendingStep,
-    SelfCmd, STEP_INTERVAL_SECS,
+    can_walk, cancel, now, open_visible_door, stop_with, visible_closed_door, AutoWalk, AutoWalks,
+    PendingStep, SelfCmd, STEP_INTERVAL_SECS,
 };
 use super::terrain::{room_terrain, RoomTerrain};
 use super::{emit, has_soulboy, reply};
@@ -34,7 +34,6 @@ fn read_cancels(world: &mut World, cursor: &mut MessageCursor<EngineCommand>) {
         };
         let ours = match &command {
             Command::Move { direction } => take_self(walk, SelfCmd::Move(*direction)),
-            Command::Open { direction } => take_self(walk, SelfCmd::Open(*direction)),
             _ => false,
         };
         if !ours
@@ -160,23 +159,26 @@ fn apply(world: &mut World, actor: Entity, current: Entity, t: f64, action: Acti
             }
         }
         Action::Open(dir) => {
-            emit(world, actor, Command::Open { direction: dir });
-            if let Some(walk) = world.resource_mut::<AutoWalks>().walks.get_mut(&actor) {
-                walk.self_commands.push(SelfCmd::Open(dir));
-                if let Some(pending) = walk.awaiting.as_mut() {
-                    pending.opened_door = true;
-                    pending.ticks = 0;
-                } else {
-                    let expected = walk.steps.front().map(|(_, to)| *to).unwrap_or(current);
-                    walk.awaiting = Some(PendingStep {
-                        from: current,
-                        dir,
-                        expected_to: expected,
-                        opened_door: true,
-                        ticks: 0,
-                    });
-                }
+            if !open_visible_door(world, actor, current, dir) {
+                stop_with(
+                    world,
+                    actor,
+                    &format!("Soulboy stops auto-walk: the way {dir} is blocked."),
+                );
+                return;
             }
+            let expected = world
+                .resource::<AutoWalks>()
+                .walks
+                .get(&actor)
+                .and_then(|w| {
+                    w.awaiting
+                        .as_ref()
+                        .map(|p| p.expected_to)
+                        .or_else(|| w.steps.front().map(|(_, to)| *to))
+                })
+                .unwrap_or(current);
+            issue_move(world, actor, dir, current, expected);
         }
         Action::Move(dir, expected) => issue_move(world, actor, dir, current, expected),
         Action::Blocked(dir) => stop_with(
@@ -201,6 +203,13 @@ fn finish(world: &mut World, actor: Entity) {
         .unwrap_or_default();
     world.resource_mut::<AutoWalks>().walks.remove(&actor);
     reply(world, actor, format!("Soulboy chimes: arrived at {name}."));
+}
+
+fn queue_busy(world: &mut World, actor: Entity) -> bool {
+    let mut q = world.query::<&grim::Client>();
+    q.iter(world)
+        .find(|c| c.character == Some(actor))
+        .is_some_and(|c| !c.input_queue.is_empty())
 }
 
 fn advance_actor(world: &mut World, actor: Entity, t: f64) {
@@ -234,13 +243,25 @@ fn advance_actor(world: &mut World, actor: Entity, t: f64) {
         finish(world, actor);
         return;
     }
-    if let Some(walk) = world.resource_mut::<AutoWalks>().walks.get_mut(&actor) {
-        if walk.paused {
-            if t - walk.paused_at < 1.5 {
+    if world
+        .resource::<AutoWalks>()
+        .walks
+        .get(&actor)
+        .is_some_and(|w| w.paused)
+    {
+        let busy = queue_busy(world, actor);
+        if let Some(walk) = world.resource_mut::<AutoWalks>().walks.get_mut(&actor) {
+            if busy || walk.pause_ticks < 2 {
+                walk.pause_ticks = walk.pause_ticks.saturating_add(1);
                 return;
             }
             walk.paused = false;
         }
+        if !world.resource::<AutoWalks>().walks.contains_key(&actor) {
+            return;
+        }
+    }
+    if let Some(walk) = world.resource_mut::<AutoWalks>().walks.get_mut(&actor) {
         if !walk.armed {
             walk.armed = true;
             return;
@@ -251,81 +272,83 @@ fn advance_actor(world: &mut World, actor: Entity, t: f64) {
     }
 }
 
-fn first_word(text: &str) -> String {
-    text.split_whitespace()
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase()
+fn first_word(text: &str) -> &str {
+    text.split_whitespace().next().unwrap_or("")
 }
 
-fn pause_line(text: &str) -> bool {
-    let line = text.trim().to_ascii_lowercase();
-    let verb = first_word(&line);
-    if line == "stop" || line == "soulboy stop" || line == "soulboy cancel" {
-        return true;
-    }
-    if verb == "autowalk" || verb == "recall" || verb == "goto" || verb == "quit" {
-        return true;
-    }
-    if verb == "soulboy" {
-        let rest = line["soulboy".len()..].trim();
-        let sub = first_word(rest);
-        return matches!(
-            sub.as_str(),
-            "walk" | "go" | "nav" | "to" | "autowalk" | "stop" | "cancel"
-        );
-    }
+fn soulboy_nav(arg: &str) -> bool {
     matches!(
-        verb.as_str(),
-        "n" | "s"
-            | "e"
-            | "w"
-            | "u"
-            | "d"
-            | "north"
-            | "south"
-            | "east"
-            | "west"
-            | "up"
-            | "down"
-            | "ne"
-            | "nw"
-            | "se"
-            | "sw"
-            | "northeast"
-            | "northwest"
-            | "southeast"
-            | "southwest"
+        first_word(arg).to_ascii_lowercase().as_str(),
+        "walk" | "go" | "nav" | "to" | "autowalk" | "stop" | "cancel"
     )
 }
 
-fn combat_line(text: &str) -> bool {
-    matches!(first_word(text).as_str(), "kill" | "attack" | "trample")
+fn activate_soulboy_nav(arg: &str) -> bool {
+    let mut words = arg.split_whitespace();
+    words
+        .next()
+        .is_some_and(|h| h.eq_ignore_ascii_case("soulboy"))
+        && words.next().is_some_and(|sub| {
+            matches!(
+                sub.to_ascii_lowercase().as_str(),
+                "walk" | "go" | "nav" | "to" | "autowalk" | "stop" | "cancel"
+            )
+        })
+}
+
+fn pauses(cmd: &Command) -> bool {
+    match cmd {
+        Command::Move { .. } | Command::Recall | Command::Goto { .. } | Command::Quit => true,
+        Command::SavageSoul { verb, arg } => {
+            let verb = verb.to_ascii_lowercase();
+            matches!(
+                verb.as_str(),
+                "stop" | "autowalk" | "kill" | "attack" | "trample" | "stomp"
+            ) || (verb == "soulboy" && soulboy_nav(arg))
+                || (verb == "activate" && activate_soulboy_nav(arg))
+        }
+        _ => false,
+    }
+}
+
+fn classify(registry: Option<&grim::CommandRegistry<Command>>, text: &str) -> bool {
+    let Some(registry) = registry else {
+        return false;
+    };
+    let trimmed = text.trim();
+    if trimmed.is_empty() || trimmed.starts_with('\'') {
+        return false;
+    }
+    let (word, rest) = trimmed.split_once(' ').unwrap_or((trimmed, ""));
+    registry
+        .resolve(word, rest.trim())
+        .is_some_and(|cmd| pauses(&cmd))
 }
 
 /// Revoke in-flight auto moves before queued walks resolve.
 pub(crate) fn revoke_cancel_input(
     mut input: MessageReader<grim::ConnectionInput>,
-    players: Query<(Entity, &grim::Player)>,
+    clients: Query<&grim::Client>,
+    registry: Option<Res<grim::CommandRegistry<grim::events::Command>>>,
+    inroom: Query<&grim::InRoom>,
     mut walks: ResMut<AutoWalks>,
-    time: Res<Time>,
-    mut replies: MessageWriter<grim::events::InfoMessage>,
 ) {
-    let now = time.elapsed_secs_f64();
     for msg in input.read() {
-        let Some((actor, _)) = players.iter().find(|(_, p)| p.connection == msg.connection) else {
+        let Some(client) = clients.iter().find(|c| c.connection == msg.connection) else {
             continue;
         };
-        if pause_line(&msg.text) {
-            walks.pause_for_cancel(actor, now);
-        } else if combat_line(&msg.text) {
-            walks.revoke_in_flight(actor);
-            if walks.walks.remove(&actor).is_some() {
-                replies.write(grim::events::InfoMessage {
-                    target: actor,
-                    text: "Soulboy stops auto-walk: you are in combat.".into(),
-                });
-            }
+        if client.state != grim::ClientState::InGame || client.editor.is_some() {
+            continue;
+        }
+        let Some(actor) = client.character else {
+            continue;
+        };
+        if !walks.walks.contains_key(&actor) {
+            continue;
+        }
+        if classify(registry.as_deref(), &msg.text) {
+            let room = inroom.get(actor).ok().map(|r| r.room);
+            walks.pause_for_cancel(actor, room);
         }
     }
 }
@@ -346,5 +369,116 @@ pub(crate) fn tick(world: &mut World, mut cmd_cursor: Local<MessageCursor<Engine
     }
     if let Some(mut walks) = world.get_resource_mut::<AutoWalks>() {
         walks.bump_tick();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use grim::components::Name as GrimName;
+    use grim::{CarriedBy, Client, Object};
+    use std::collections::VecDeque;
+
+    fn setup_paused_at_dest() -> (World, Entity, Entity) {
+        let mut world = World::new();
+        world.init_resource::<Time>();
+        world.init_resource::<AutoWalks>();
+        world.init_resource::<Messages<grim::events::InfoMessage>>();
+        let dest = world.spawn_empty().id();
+        let from = world.spawn_empty().id();
+        let conn = world.spawn_empty().id();
+        let actor = world
+            .spawn((Player { connection: conn }, InRoom { room: dest }))
+            .id();
+        world.spawn((
+            Object,
+            GrimName("Soulboy".into()),
+            CarriedBy { carrier: actor },
+        ));
+        let mut client = Client::new(conn);
+        client.state = grim::ClientState::InGame;
+        client.character = Some(actor);
+        world.spawn(client);
+        world.resource_mut::<AutoWalks>().walks.insert(
+            actor,
+            AutoWalk {
+                destination: dest,
+                destination_name: "Dest".into(),
+                steps: VecDeque::from([(Cardinal::North, dest)]),
+                next_step_at: 0.0,
+                awaiting: Some(PendingStep {
+                    from,
+                    dir: Cardinal::North,
+                    expected_to: dest,
+                    opened_door: false,
+                    ticks: 0,
+                }),
+                self_commands: Vec::new(),
+                armed: true,
+                in_flight_move: Some((from, Cardinal::North)),
+                paused: false,
+                pause_ticks: 0,
+            },
+        );
+        world
+            .resource_mut::<AutoWalks>()
+            .pause_for_cancel(actor, Some(dest));
+        (world, actor, dest)
+    }
+
+    #[test]
+    fn pause_at_destination_finishes_on_next_tick() {
+        let (mut world, actor, _) = setup_paused_at_dest();
+        advance_actor(&mut world, actor, 0.0);
+        assert!(!world.resource::<AutoWalks>().walks.contains_key(&actor));
+        let messages = world.resource::<Messages<grim::events::InfoMessage>>();
+        let mut infos = messages.get_cursor();
+        assert!(infos
+            .read(messages)
+            .any(|m| m.text.contains("arrived at Dest")));
+    }
+
+    #[test]
+    fn unknown_input_unpauses_when_queue_empty() {
+        let mut world = World::new();
+        world.init_resource::<Time>();
+        world.init_resource::<AutoWalks>();
+        world.init_resource::<Messages<grim::events::InfoMessage>>();
+        let room = world.spawn_empty().id();
+        let dest = world.spawn_empty().id();
+        let conn = world.spawn_empty().id();
+        let actor = world
+            .spawn((Player { connection: conn }, InRoom { room }))
+            .id();
+        world.spawn((
+            Object,
+            GrimName("Soulboy".into()),
+            CarriedBy { carrier: actor },
+        ));
+        let mut client = Client::new(conn);
+        client.state = grim::ClientState::InGame;
+        client.character = Some(actor);
+        world.spawn(client);
+        world.resource_mut::<AutoWalks>().walks.insert(
+            actor,
+            AutoWalk {
+                destination: dest,
+                destination_name: "Dest".into(),
+                steps: VecDeque::new(),
+                next_step_at: 0.0,
+                awaiting: None,
+                self_commands: Vec::new(),
+                armed: true,
+                in_flight_move: None,
+                paused: true,
+                pause_ticks: 0,
+            },
+        );
+        advance_actor(&mut world, actor, 0.0);
+        advance_actor(&mut world, actor, 0.0);
+        advance_actor(&mut world, actor, 0.0);
+        let walk = world.resource::<AutoWalks>().walks.get(&actor).unwrap();
+        assert!(!walk.paused);
+        assert!(walk.pause_ticks >= 2);
     }
 }

@@ -1,9 +1,10 @@
 //! Loose destination search for Soulboy.
-use super::routing::RouteMap;
+use super::routing::{concealed_rooms, RouteMap};
 use super::terrain::{room_terrain, RoomTerrain};
 use bevy::prelude::*;
 use grim::components::Name as GrimName;
-use grim::{Area, Creature, InRoom, Room};
+use grim::{Area, Character, Creature, InRoom, Room};
+use std::collections::HashSet;
 
 pub(crate) const QUERY_TOO_LONG: &str = "Keep location queries under 64 characters.";
 
@@ -189,7 +190,15 @@ fn rank_key(h: &Hit) -> (u8, bool, usize, bool, bool, u32, usize, String) {
     )
 }
 
-fn room_hits(world: &mut World, query: &str) -> Vec<Hit> {
+fn hidden_for(world: &World, actor: Entity, start: Entity) -> HashSet<Entity> {
+    if world.get::<Character>(actor).is_some_and(|c| c.is_admin()) {
+        HashSet::new()
+    } else {
+        concealed_rooms(world, start)
+    }
+}
+
+fn room_hits(world: &mut World, query: &str, hidden: &HashSet<Entity>) -> Vec<Hit> {
     let mut hits = Vec::new();
     let rooms: Vec<(Entity, String, String, Entity)> = world
         .query::<(Entity, &Room)>()
@@ -197,6 +206,9 @@ fn room_hits(world: &mut World, query: &str) -> Vec<Hit> {
         .map(|(e, r)| (e, r.name.clone(), r.friendly_id.clone(), r.area))
         .collect();
     for (entity, name, friendly_id, area_ent) in rooms {
+        if hidden.contains(&entity) {
+            continue;
+        }
         let area = world.get::<Area>(area_ent);
         let area_name = area.map(|a| a.name.clone()).unwrap_or_default();
         let area_id = area.map(|a| a.friendly_id.clone()).unwrap_or_default();
@@ -245,7 +257,7 @@ fn room_hits(world: &mut World, query: &str) -> Vec<Hit> {
     hits
 }
 
-fn npc_hits(world: &mut World, query: &str) -> Vec<Hit> {
+fn npc_hits(world: &mut World, query: &str, hidden: &HashSet<Entity>) -> Vec<Hit> {
     let npcs: Vec<(String, Entity)> = world
         .query_filtered::<(
             &GrimName,
@@ -258,6 +270,9 @@ fn npc_hits(world: &mut World, query: &str) -> Vec<Hit> {
         .collect();
     let mut hits = Vec::new();
     for (name, room) in npcs {
+        if hidden.contains(&room) {
+            continue;
+        }
         let Some((tier, edit_cost)) = score_text(query, &name, true, false) else {
             continue;
         };
@@ -296,20 +311,27 @@ fn apply_routes(hits: &mut [Hit], routes: &RouteMap) {
     }
 }
 
-pub(crate) fn any_match(world: &mut World, query: &str) -> bool {
+pub(crate) fn any_match(world: &mut World, query: &str, actor: Entity, start: Entity) -> bool {
     if query_over_limit(query) {
         return false;
     }
-    !room_hits(world, query).is_empty() || !npc_hits(world, query).is_empty()
+    let hidden = hidden_for(world, actor, start);
+    !room_hits(world, query, &hidden).is_empty() || !npc_hits(world, query, &hidden).is_empty()
 }
 
 /// Find the best room or NPC destination for `query`.
-pub(crate) fn search(world: &mut World, query: &str, routes: &RouteMap) -> SearchOutcome {
+pub(crate) fn search(
+    world: &mut World,
+    query: &str,
+    routes: &RouteMap,
+    actor: Entity,
+) -> SearchOutcome {
     if query_over_limit(query) {
         return SearchOutcome::NotFound;
     }
-    let mut hits = room_hits(world, query);
-    hits.extend(npc_hits(world, query));
+    let hidden = hidden_for(world, actor, routes.start);
+    let mut hits = room_hits(world, query, &hidden);
+    hits.extend(npc_hits(world, query, &hidden));
     apply_routes(&mut hits, routes);
     hits.sort_by_key(rank_key);
     let Some(best) = hits.first() else {
@@ -400,7 +422,7 @@ mod tests {
         ));
         let actor = world.spawn_empty().id();
         let routes = route_map(&mut world, actor, south);
-        let found = |q: &str, world: &mut World| match search(world, q, &routes) {
+        let found = |q: &str, world: &mut World| match search(world, q, &routes, actor) {
             SearchOutcome::Found { room, fuzzy, .. } => (room, fuzzy),
             SearchOutcome::NotFound => panic!("no match for {q}"),
         };
@@ -413,12 +435,12 @@ mod tests {
         assert_eq!(found("soutfeild", &mut world).0, south);
         assert_eq!(found("suply crb", &mut world).0, crib);
         assert_eq!(found("foundryconcourse", &mut world).0, conc);
-        match search(&mut world, "foreman rigs", &routes) {
+        match search(&mut world, "foreman rigs", &routes, actor) {
             SearchOutcome::Found { room, .. } => assert_eq!(room, conc),
             SearchOutcome::NotFound => panic!("npc"),
         }
         assert!(matches!(
-            search(&mut world, "xyzzy plugh", &routes),
+            search(&mut world, "xyzzy plugh", &routes, actor),
             SearchOutcome::NotFound
         ));
     }
@@ -479,31 +501,31 @@ mod tests {
         let actor = world.spawn_empty().id();
         let routes = route_map(&mut world, actor, south);
         assert!(matches!(
-            search(&mut world, "e", &routes),
+            search(&mut world, "e", &routes, actor),
             SearchOutcome::Found { room, .. } if room == named
         ));
         assert!(matches!(
-            search(&mut world, "a", &routes),
+            search(&mut world, "a", &routes, actor),
             SearchOutcome::NotFound
         ));
         assert!(matches!(
-            search(&mut world, "ea", &routes),
+            search(&mut world, "ea", &routes, actor),
             SearchOutcome::NotFound
         ));
-        match search(&mut world, "Twin Hall", &routes) {
+        match search(&mut world, "Twin Hall", &routes, actor) {
             SearchOutcome::Found { room, .. } => assert_eq!(room, near),
             SearchOutcome::NotFound => panic!("twin"),
         }
-        match search(&mut world, "foreman rigs", &routes) {
+        match search(&mut world, "foreman rigs", &routes, actor) {
             SearchOutcome::Found { room, .. } => assert_eq!(room, conc),
             SearchOutcome::NotFound => panic!("npc"),
         }
         assert!(matches!(
-            search(&mut world, "stunned guard", &routes),
+            search(&mut world, "stunned guard", &routes, actor),
             SearchOutcome::NotFound
         ));
         assert!(matches!(
-            search(&mut world, "E", &routes),
+            search(&mut world, "E", &routes, actor),
             SearchOutcome::Found { room, .. } if room == named
         ));
     }
@@ -522,17 +544,18 @@ mod tests {
         let actor = world.spawn_empty().id();
         let routes = route_map(&mut world, actor, conc);
         assert!(matches!(
-            search(&mut world, &long, &routes),
+            search(&mut world, &long, &routes, actor),
             SearchOutcome::NotFound
         ));
         assert!(matches!(
             search(
                 &mut world,
                 "one two three four five six seven eight nine",
-                &routes
+                &routes,
+                actor
             ),
             SearchOutcome::NotFound
         ));
-        assert!(!any_match(&mut world, &long));
+        assert!(!any_match(&mut world, &long, actor, conc));
     }
 }

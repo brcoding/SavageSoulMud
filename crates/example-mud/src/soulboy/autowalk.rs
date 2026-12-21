@@ -9,7 +9,6 @@ pub(crate) const STEP_INTERVAL_SECS: f64 = 0.65;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SelfCmd {
     Move(Cardinal),
-    Open(Cardinal),
 }
 
 pub(super) struct PendingStep {
@@ -29,7 +28,7 @@ pub(super) struct AutoWalk {
     pub armed: bool,
     pub in_flight_move: Option<(Entity, Cardinal)>,
     pub paused: bool,
-    pub paused_at: f64,
+    pub pause_ticks: u8,
 }
 
 struct Revoked {
@@ -93,15 +92,77 @@ impl AutoWalks {
         }
     }
 
-    pub(super) fn pause_for_cancel(&mut self, actor: Entity, now: f64) {
+    pub(super) fn pause_for_cancel(&mut self, actor: Entity, current_room: Option<Entity>) {
         self.revoke_in_flight(actor);
         if let Some(walk) = self.walks.get_mut(&actor) {
+            if let Some(pending) = walk.awaiting.as_ref() {
+                if current_room == Some(pending.expected_to) {
+                    walk.steps.pop_front();
+                }
+            }
             walk.awaiting = None;
             walk.in_flight_move = None;
             walk.paused = true;
-            walk.paused_at = now;
+            walk.pause_ticks = 0;
         }
     }
+}
+
+/// Flip a visible closed door in `from` and the reverse side when linked.
+pub(super) fn open_visible_door(
+    world: &mut World,
+    actor: Entity,
+    from: Entity,
+    dir: Cardinal,
+) -> bool {
+    let Some(to) = world
+        .get::<grim::Exits>(from)
+        .and_then(|e| e.exits.get(&dir).copied())
+    else {
+        return false;
+    };
+    let Some(name) = world
+        .get::<grim::Doors>(from)
+        .and_then(|d| d.doors.get(&dir))
+        .filter(|door| !door.hidden && !door.open)
+        .map(|door| door.name.clone())
+    else {
+        return false;
+    };
+    let back = dir.opposite();
+    let reverse_ok = world
+        .get::<grim::Exits>(to)
+        .and_then(|e| e.exits.get(&back).copied())
+        == Some(from);
+    if reverse_ok
+        && world
+            .get::<grim::Doors>(to)
+            .and_then(|d| d.doors.get(&back))
+            .is_none()
+    {
+        return false;
+    }
+    if let Some(mut doors) = world.get_mut::<grim::Doors>(from) {
+        if let Some(door) = doors.doors.get_mut(&dir) {
+            door.open = true;
+        }
+    }
+    if reverse_ok {
+        if let Some(mut doors) = world.get_mut::<grim::Doors>(to) {
+            if let Some(door) = doors.doors.get_mut(&back) {
+                door.open = true;
+            }
+        }
+    }
+    world.write_message(grim::events::DoorEvent {
+        actor,
+        from,
+        to,
+        direction: dir,
+        opened: true,
+        name,
+    });
+    true
 }
 
 pub(super) fn now(world: &World) -> f64 {
@@ -197,11 +258,11 @@ pub(crate) fn start(world: &mut World, actor: Entity, query: &str) -> Result<(),
         return Err(QUERY_TOO_LONG.into());
     }
     let start_room = walk_ready(world, actor)?;
-    if !super::search::any_match(world, query) {
+    if !super::search::any_match(world, query, actor, start_room) {
         return Err(format!("Soulboy found no match for '{query}'."));
     }
     let routes = route_map(world, actor, start_room);
-    match search(world, query, &routes) {
+    match search(world, query, &routes, actor) {
         SearchOutcome::NotFound => Err(format!("Soulboy found no match for '{query}'.")),
         found => finish_start(world, actor, query, start_room, found),
     }
@@ -290,8 +351,85 @@ fn finish_start(
             armed: false,
             in_flight_move: None,
             paused: false,
-            paused_at: 0.0,
+            pause_ticks: 0,
         },
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pause_acks_committed_step() {
+        let mut world = World::new();
+        let actor = world.spawn_empty().id();
+        let from = world.spawn_empty().id();
+        let to = world.spawn_empty().id();
+        let dest = world.spawn_empty().id();
+        let mut walks = AutoWalks::default();
+        walks.walks.insert(
+            actor,
+            AutoWalk {
+                destination: dest,
+                destination_name: "Dest".into(),
+                steps: VecDeque::from([(Cardinal::North, to), (Cardinal::East, dest)]),
+                next_step_at: 0.0,
+                awaiting: Some(PendingStep {
+                    from,
+                    dir: Cardinal::North,
+                    expected_to: to,
+                    opened_door: false,
+                    ticks: 0,
+                }),
+                self_commands: Vec::new(),
+                armed: true,
+                in_flight_move: Some((from, Cardinal::North)),
+                paused: false,
+                pause_ticks: 0,
+            },
+        );
+        walks.pause_for_cancel(actor, Some(to));
+        let walk = walks.walks.get(&actor).unwrap();
+        assert_eq!(walk.steps.front().copied(), Some((Cardinal::East, dest)));
+        assert!(walk.awaiting.is_none());
+        assert!(walk.paused);
+    }
+
+    #[test]
+    fn pause_at_destination_pops_committed_step() {
+        let mut world = World::new();
+        let actor = world.spawn_empty().id();
+        let from = world.spawn_empty().id();
+        let dest = world.spawn_empty().id();
+        let mut walks = AutoWalks::default();
+        walks.walks.insert(
+            actor,
+            AutoWalk {
+                destination: dest,
+                destination_name: "Dest".into(),
+                steps: VecDeque::from([(Cardinal::North, dest)]),
+                next_step_at: 0.0,
+                awaiting: Some(PendingStep {
+                    from,
+                    dir: Cardinal::North,
+                    expected_to: dest,
+                    opened_door: false,
+                    ticks: 0,
+                }),
+                self_commands: Vec::new(),
+                armed: true,
+                in_flight_move: Some((from, Cardinal::North)),
+                paused: false,
+                pause_ticks: 0,
+            },
+        );
+        walks.pause_for_cancel(actor, Some(dest));
+        let walk = walks.walks.get(&actor).unwrap();
+        assert!(walk.steps.is_empty());
+        assert!(walk.awaiting.is_none());
+        assert_eq!(walk.destination, dest);
+        assert!(walk.paused);
+    }
 }

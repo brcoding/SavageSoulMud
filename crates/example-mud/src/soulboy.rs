@@ -98,11 +98,11 @@ fn show_find(world: &mut World, actor: Entity, query: &str) -> Result<(), String
         .get::<InRoom>(actor)
         .map(|r| r.room)
         .ok_or("You are nowhere.")?;
-    if !search::any_match(world, query) {
+    if !search::any_match(world, query, actor, start) {
         return Err(format!("Soulboy found no match for '{query}'."));
     }
     let routes = route_map(world, actor, start);
-    match search(world, query, &routes) {
+    match search(world, query, &routes, actor) {
         SearchOutcome::NotFound => Err(format!("Soulboy found no match for '{query}'.")),
         SearchOutcome::Found {
             display_name,

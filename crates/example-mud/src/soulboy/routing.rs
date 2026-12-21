@@ -207,6 +207,57 @@ pub(crate) fn route_map(world: &mut World, actor: Entity, start_room: Entity) ->
     }
 }
 
+fn closed_hidden(world: &World, room: Entity, dir: Cardinal) -> bool {
+    door_at(world, room, dir).is_some_and(|d| d.hidden && !d.open)
+}
+
+fn exits_of(world: &World, room: Entity) -> Vec<(Cardinal, Entity)> {
+    world
+        .get::<Exits>(room)
+        .map(|e| e.exits.iter().map(|(d, t)| (*d, *t)).collect())
+        .unwrap_or_default()
+}
+
+fn bfs(
+    world: &World,
+    seeds: impl IntoIterator<Item = Entity>,
+    skip_hidden: bool,
+) -> HashSet<Entity> {
+    let mut seen = HashSet::new();
+    let mut q = std::collections::VecDeque::new();
+    for seed in seeds {
+        if seen.insert(seed) {
+            q.push_back(seed);
+        }
+    }
+    while let Some(room) = q.pop_front() {
+        for (dir, to) in exits_of(world, room) {
+            if skip_hidden && closed_hidden(world, room, dir) {
+                continue;
+            }
+            if seen.insert(to) {
+                q.push_back(to);
+            }
+        }
+    }
+    seen
+}
+
+/// Rooms behind closed hidden doors and not otherwise visible from `start`.
+pub(crate) fn concealed_rooms(world: &World, start: Entity) -> HashSet<Entity> {
+    let visible = bfs(world, [start], true);
+    let mut seeds = Vec::new();
+    for room in &visible {
+        for (dir, to) in exits_of(world, *room) {
+            if closed_hidden(world, *room, dir) {
+                seeds.push(to);
+            }
+        }
+    }
+    let behind = bfs(world, seeds, false);
+    behind.difference(&visible).copied().collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -417,5 +468,42 @@ mod tests {
             CarriedBy { carrier: actor },
         ));
         assert!(route_map(&mut world, actor, gate).cost(south).is_some());
+    }
+
+    #[test]
+    fn closed_hidden_doors_conceal_rooms_until_opened() {
+        let mut world = World::new();
+        let start = spawn_room(&mut world, "tavern", "Tavern", "Hall.");
+        let cellar = spawn_room(&mut world, "cellar", "Cellar", "Dust.");
+        let lake = spawn_room(
+            &mut world,
+            "lake",
+            "Lake",
+            "The surface of the water bubbles.",
+        );
+        link(&mut world, start, Cardinal::Down, cellar);
+        link(&mut world, start, Cardinal::East, lake);
+        world.entity_mut(start).insert(Doors {
+            doors: HashMap::from([(
+                Cardinal::Down,
+                Door {
+                    name: "secret".into(),
+                    keywords: vec![],
+                    open: false,
+                    hidden: true,
+                },
+            )]),
+        });
+        let hidden = concealed_rooms(&world, start);
+        assert!(hidden.contains(&cellar));
+        assert!(!hidden.contains(&lake));
+        world
+            .get_mut::<Doors>(start)
+            .unwrap()
+            .doors
+            .get_mut(&Cardinal::Down)
+            .unwrap()
+            .open = true;
+        assert!(!concealed_rooms(&world, start).contains(&cellar));
     }
 }

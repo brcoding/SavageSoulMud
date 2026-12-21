@@ -18,6 +18,16 @@ fn with_soulboy(mud: &mut Mud, email: &str, name: &str) -> Session {
     s
 }
 
+fn mortal_with_soulboy(mud: &mut Mud, email: &str, name: &str) -> Session {
+    let (s, _) = mud.connect();
+    for line in [email, "y", "secretpw", "c", name, "1", "human", ""] {
+        let _ = mud.send(s, line);
+    }
+    mud.send(s, "east")
+        .assert_contains("Sue gives you a Soulboy");
+    s
+}
+
 fn wait_for(mud: &mut Mud, s: Session, first: &str, needle: &str) -> String {
     let mut text = first.to_string();
     if text.contains(needle) {
@@ -378,4 +388,156 @@ fn soulboy_stop_in_combat_and_quit_or_disconnect_drop_walk() {
     let s = relogin(&mut mud, "halt@example.com");
     mud.send(s, "soulboy stop")
         .assert_contains("Soulboy is not auto-walking");
+}
+
+#[test]
+fn soulboy_editor_text_does_not_pause_or_cancel_walk() {
+    let mut mud = Mud::with_savage_soul();
+    mud.set_tick_step(Duration::from_millis(200));
+    let s = with_soulboy(&mut mud, "edit@example.com", "Edit");
+    mud.send(s, "goto southfield:southfieldcityeast02")
+        .assert_contains("East Southfield");
+    let started = mud.send(s, "soulboy walk Foundry Concourse");
+    started.assert_contains("Walking");
+    let opened = mud.send(s, "desc edit");
+    opened.assert_contains("Editing description.");
+    let typed = mud.send(s, "kill rat");
+    typed.assert_excludes("you are in combat");
+    typed.assert_excludes("Soulboy stops auto-walk");
+    let exited = mud.send(s, "@exit");
+    exited.assert_contains("Edit cancelled, description unchanged.");
+    let mut text = started.text().to_string();
+    text.push_str(opened.text());
+    text.push_str(typed.text());
+    text.push_str(exited.text());
+    wait_for(&mut mud, s, &text, "arrived at Foundry Concourse");
+    mud.send(s, "look").assert_contains("Foundry Concourse");
+}
+
+#[test]
+fn soulboy_rejected_attack_resumes_walk() {
+    let mut mud = Mud::with_savage_soul();
+    mud.set_tick_step(Duration::from_millis(200));
+    let s = with_soulboy(&mut mud, "miss@example.com", "Miss");
+    mud.send(s, "goto southfield:southfieldcityeast02")
+        .assert_contains("East Southfield");
+    let started = mud.send(s, "soulboy walk Foundry Concourse");
+    started.assert_contains("Walking");
+    let missed = mud.send(s, "kill nobody");
+    missed.assert_excludes("you are in combat");
+    let mut text = started.text().to_string();
+    text.push_str(missed.text());
+    wait_for(&mut mud, s, &text, "arrived at Foundry Concourse");
+    mud.send(s, "look").assert_contains("Foundry Concourse");
+}
+
+#[test]
+fn soulboy_prefix_abbreviations_pause_without_ghost_step() {
+    let mut mud = Mud::with_savage_soul();
+    mud.set_tick_step(Duration::from_millis(200));
+    let s = with_soulboy(&mut mud, "abbr@example.com", "Abbr");
+    mud.send(s, "goto southfield:southfieldcityeast02")
+        .assert_contains("East Southfield");
+    mud.set_tick_step(Duration::from_millis(1));
+    mud.send(s, "soulboy walk Foundry Concourse")
+        .assert_contains("Walking");
+    mud.set_tick_step(Duration::from_millis(200));
+    mud.send(s, "activate soulboy stop")
+        .assert_contains("Soulboy stops auto-walk");
+    mud.send(s, "look").assert_contains("East Southfield");
+
+    mud.set_tick_step(Duration::from_millis(1));
+    mud.send(s, "soulboy walk Foundry Concourse")
+        .assert_contains("Walking");
+    mud.set_tick_step(Duration::from_millis(200));
+    let moved = mud.send(s, "nor");
+    wait_for(&mut mud, s, moved.text(), "Soulboy stops auto-walk");
+    mud.send(s, "soulboy stop")
+        .assert_contains("Soulboy is not auto-walking");
+
+    mud.send(s, "goto southfield:southfieldcityeast02")
+        .assert_contains("East Southfield");
+    mud.set_tick_step(Duration::from_millis(1));
+    mud.send(s, "soulboy walk Foundry Concourse")
+        .assert_contains("Walking");
+    mud.set_tick_step(Duration::from_millis(200));
+    let recalled = mud.send(s, "rec");
+    wait_for(&mut mud, s, recalled.text(), "Soulboy stops auto-walk");
+    mud.send(s, "soulboy stop")
+        .assert_contains("Soulboy is not auto-walking");
+}
+
+#[test]
+fn soulboy_hides_secret_rooms_from_non_admin_search() {
+    let mut mud = Mud::with_savage_soul();
+    let mortal = mortal_with_soulboy(&mut mud, "cellar@example.com", "Cellar");
+    for step in ["east", "south", "open east", "east"] {
+        let _ = mud.send(mortal, step);
+    }
+    mud.send(mortal, "look").assert_contains("The Rusted Anvil");
+    mud.send(mortal, "soulboy find Dusty Cellar")
+        .assert_contains("Soulboy found no match for 'Dusty Cellar'");
+    mud.send(mortal, "open down")
+        .assert_contains("You open the cellar door");
+    mud.send(mortal, "soulboy find Dusty Cellar")
+        .assert_contains("Dusty Cellar");
+
+    let admin = with_soulboy(&mut mud, "admincellar@example.com", "Admincellar");
+    mud.send(admin, "goto haven:tavern")
+        .assert_contains("The Rusted Anvil");
+    mud.send(admin, "soulboy find Dusty Cellar")
+        .assert_contains("Dusty Cellar");
+}
+
+fn count_opens(text: &str) -> (usize, usize) {
+    let opens = text.matches("You open the").count();
+    let directed = text
+        .lines()
+        .filter(|line| line.contains("You open the") && line.contains("to the"))
+        .count();
+    (opens, directed)
+}
+
+#[test]
+fn soulboy_autowalk_opens_door_once() {
+    let mut mud = Mud::with_savage_soul();
+    mud.set_tick_step(Duration::from_millis(200));
+    let s = with_soulboy(&mut mud, "door@example.com", "Door");
+    mud.send(s, "goto haven:tavern")
+        .assert_contains("The Rusted Anvil");
+    let started = mud.send(s, "soulboy walk The Privy");
+    started.assert_contains("Walking");
+    let arrived = wait_for(&mut mud, s, started.text(), "arrived at The Privy");
+    let (opens, directed) = count_opens(&arrived);
+    assert!(opens >= 1, "expected a door open in:\n{arrived}");
+    assert_eq!(opens, directed, "duplicate door open text:\n{arrived}");
+}
+
+#[test]
+fn mortal_soulboy_find_keeps_water_and_foundry() {
+    let mut mud = Mud::with_savage_soul();
+    let s = mortal_with_soulboy(&mut mud, "mortalfind@example.com", "Mortalfind");
+    mud.send(s, "soulboy find Foundry Concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(s, "soulboy find South Tully Lake")
+        .assert_contains("will not route into water or impassable terrain");
+}
+
+#[test]
+fn soulboy_unknown_input_after_pause_still_finishes() {
+    let mut mud = Mud::with_savage_soul();
+    mud.set_tick_step(Duration::from_millis(200));
+    let s = with_soulboy(&mut mud, "unknown@example.com", "Unknown");
+    mud.send(s, "goto southfield:southfieldcityeast02")
+        .assert_contains("East Southfield");
+    let started = mud.send(s, "soulboy walk Foundry Concourse");
+    started.assert_contains("Walking");
+    let missed = mud.send(s, "kill nobody");
+    missed.assert_excludes("you are in combat");
+    let unknown = mud.send(s, "xyzzy");
+    let mut text = started.text().to_string();
+    text.push_str(missed.text());
+    text.push_str(unknown.text());
+    wait_for(&mut mud, s, &text, "arrived at Foundry Concourse");
+    mud.send(s, "look").assert_contains("Foundry Concourse");
 }
