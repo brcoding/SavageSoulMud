@@ -19,6 +19,10 @@ pub struct Merchant {
     pub stock: Vec<Offer>,
 }
 
+/// Seeded shop items, kept after merchants die or respawn.
+#[derive(Resource, Default, Clone)]
+pub(crate) struct MerchantCatalog(pub Vec<StoredObject>);
+
 pub struct ShopPlugin;
 impl Plugin for ShopPlugin {
     fn build(&self, app: &mut App) {

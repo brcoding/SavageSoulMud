@@ -184,3 +184,54 @@ fn wizard_awardcredits_and_createitem_persist() {
     mud.send(wiz, "createitem list token")
         .assert_contains("Phoenix Resurrection Token");
 }
+
+#[test]
+fn wizard_created_combat_knife_sells_to_trader_sam() {
+    let mut mud = Mud::with_savage_soul();
+    let s = enter(&mut mud, "seller@example.com", "Seller");
+    mud.edit_character("Seller", |c| c.roles.push(grim::Role::Admin));
+    for input in ["east", "east", "north", "north", "west"] {
+        let _ = mud.send(s, input);
+    }
+    mud.send(s, "createitem Combat Knife")
+        .assert_contains("Created 1x Combat Knife for Seller and saved.");
+    let knife = mud
+        .saved_character("Seller")
+        .inventory
+        .into_iter()
+        .find(|o| o.name == "Combat Knife")
+        .expect("created knife");
+    assert_eq!(
+        knife.description,
+        vec!["An Average-quality combat knife. It weighs 0.5 kg.".to_string()]
+    );
+    assert_eq!(
+        knife.keywords,
+        vec![
+            "knife".to_string(),
+            "combat".to_string(),
+            "combat knife".to_string(),
+            "weapon".to_string()
+        ]
+    );
+    mud.send(s, "sell Combat Knife")
+        .assert_contains("You sell 1 item(s) for 100 credits.");
+}
+
+#[test]
+fn createitem_heavy_load_persists_action_restriction() {
+    let mut mud = Mud::with_savage_soul();
+    let s = enter(&mut mud, "loadwiz@example.com", "Loader");
+    mud.edit_character("Loader", |c| c.roles.push(grim::Role::Admin));
+    mud.send(s, "createitem 2 Heavy Armor")
+        .assert_contains("Created 2x Heavy Armor for Loader and saved.");
+    let saved = mud.saved_character("Loader");
+    assert_eq!(
+        saved.game_state["action_restriction"],
+        serde_json::json!("You cannot act while incapacitated or helpless from your load.")
+    );
+    assert_eq!(
+        saved.game_state["action_restriction_allow_drop"],
+        serde_json::json!(true)
+    );
+}

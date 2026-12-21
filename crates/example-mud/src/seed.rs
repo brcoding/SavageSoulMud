@@ -175,6 +175,7 @@ pub fn seed_world(mut commands: Commands, dir: Option<Res<AreaBlueprintDir>>) {
     for bp in &pending {
         wire_area_contents(&mut commands, bp, &room_ents);
     }
+    commands.insert_resource(spawning::merchant_catalog(&pending));
     let starting = pending
         .iter()
         .find_map(|bp| bp.starting_room.and_then(|id| room_ents.get(&id).copied()));

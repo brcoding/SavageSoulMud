@@ -258,6 +258,7 @@ fn give_items(
 #[cfg(test)]
 mod tests {
     use super::items::*;
+    use crate::savage_soul::EquipmentCatalog;
     use bevy::prelude::World;
     use grim::StoredObject;
 
@@ -433,5 +434,54 @@ mod tests {
             merge_catalog(&mut world).unwrap_err(),
             "Crafting recipes are unavailable."
         );
+    }
+
+    #[test]
+    fn merge_catalog_keeps_shop_stock_without_live_merchants() {
+        use bevy::prelude::*;
+        let areas = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/areas");
+        let mut app = App::new();
+        app.insert_resource(crate::seed::AreaBlueprintDir(areas.clone()));
+        app.add_systems(Startup, crate::seed::seed_world);
+        app.update();
+        let items: Vec<crate::savage_soul::Equipment> = serde_json::from_slice(
+            &std::fs::read(areas.parent().unwrap().join("savage-soul/items.json")).unwrap(),
+        )
+        .unwrap();
+        let world = app.world_mut();
+        world.insert_resource(EquipmentCatalog(items));
+        let merchants: Vec<_> = world
+            .query_filtered::<Entity, With<crate::shop::Merchant>>()
+            .iter(world)
+            .collect();
+        assert!(!merchants.is_empty());
+        for entity in merchants {
+            world.entity_mut(entity).remove::<crate::shop::Merchant>();
+        }
+        assert!(world
+            .query::<&crate::shop::Merchant>()
+            .iter(world)
+            .next()
+            .is_none());
+        let catalog = merge_catalog(world).unwrap();
+        let knife = lookup(&catalog, "Combat Knife").unwrap();
+        assert_eq!(
+            knife.item.description,
+            vec!["An Average-quality combat knife. It weighs 0.5 kg.".to_string()]
+        );
+        assert_eq!(
+            knife.item.keywords,
+            vec![
+                "knife".to_string(),
+                "combat".to_string(),
+                "combat knife".to_string(),
+                "weapon".to_string()
+            ]
+        );
+        assert_eq!(
+            lookup(&catalog, "water bottle").unwrap().item.name,
+            "water bottle"
+        );
+        assert_eq!(lookup(&catalog, "shovel").unwrap().item.name, "shovel");
     }
 }

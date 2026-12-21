@@ -65,3 +65,16 @@ pub(crate) fn spawn_npc(
     }
     mob.id()
 }
+
+/// Shop stock from seeded NPCs, in area/room/npc order.
+pub(crate) fn merchant_catalog(areas: &[AreaBlueprint]) -> crate::shop::MerchantCatalog {
+    crate::shop::MerchantCatalog(
+        areas
+            .iter()
+            .flat_map(|area| &area.rooms)
+            .flat_map(|room| &room.npcs)
+            .filter_map(|npc| npc.shop.as_ref())
+            .flat_map(|shop| shop.stock.iter().map(|offer| offer.item.clone()))
+            .collect(),
+    )
+}

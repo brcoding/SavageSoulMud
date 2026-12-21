@@ -207,6 +207,14 @@ pub(super) fn merge_catalog(world: &mut World) -> Result<Vec<Entry>, String> {
         }
         entries.push(Entry { id: Some(id), item });
     }
+    if let Some(stock) = world.get_resource::<crate::shop::MerchantCatalog>() {
+        for item in stock.0.clone() {
+            let key = normalize(&item.name);
+            if seen.insert(key) {
+                entries.push(Entry { id: None, item });
+            }
+        }
+    }
     let mut merchants: Vec<_> = world
         .query::<(Entity, &crate::shop::Merchant)>()
         .iter(world)
