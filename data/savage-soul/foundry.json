@@ -214,7 +214,7 @@
       "summary": "{WGather yard salvage, craft Powered Bench parts, and deliver them{x at the {bHUB console{x.\n",
       "goals": [
         {
-          "text": "{WAcquire a starter tool{x (buy from Quartermaster Wren or craft at the Work Bench)",
+          "text": "{WAcquire a starter tool{x: salvage prybar, scrap hatchet, iron pickaxe, or soldering iron (buy from Quartermaster Wren or craft at the Work Bench)",
           "location": "{bFoundry Supply Crib{x (south from Concourse) or {bWork Bench{x (Foundry Concourse)\n",
           "check": {
             "kind": "carried_any",
@@ -268,7 +268,7 @@
         {
           "place": "{bFoundry Supply Crib{x",
           "directions": "south from Concourse",
-          "details": "Quartermaster Wren sells starter tools."
+          "details": "Quartermaster Wren sells starter tools (salvage prybar, scrap hatchet, iron pickaxe, soldering iron)."
         },
         {
           "place": "{bOuter Salvage Yard{x",
