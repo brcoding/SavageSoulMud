@@ -27,7 +27,7 @@ pub(in crate::savage_soul) fn score(soul: &SoulData, credits: u64) -> String {
             soul.attribute_levels.get(key).unwrap_or(&0)
         ));
     }
-    out.push_str(&format!("  Faith: {} (not trainable)\nStrength {} | Passive Defense {} | Dodge {} | Quickness {}\nMana {}/{} | Base DR {} | Sharp DR {} | Armor DR {} | Armor Sharp DR {}\nWielding: {} | Wearing: {} | Defense: {}\nPeculiarities: {:?}\nCommands: train <attribute>, pecs, learn <peculiarity>, wield <item>, wear <armor>, attack <target>, stop, defend auto|none, task <attribute> <difficulty>.",soul.base_attribute("faith"),d.strength,d.passive_defense,d.dodge,d.quickness,soul.mana,d.mana_max,d.base_dr,d.base_sharp_dr,d.armor_dr,d.armor_sharp_dr,if soul.weapon.is_empty(){"unarmed"}else{&soul.weapon},if soul.armor.is_empty(){"none"}else{&soul.armor},soul.defense_mode,soul.peculiarities));
+    out.push_str(&format!("  Faith: {} (not trainable)\nStrength {} | Passive Defense {} | Dodge {} | Quickness {}\nMana {}/{} | Base DR {} | Sharp DR {} | Armor DR {} | Armor Sharp DR {}\nWielding: {} | Wearing: {} | Token: {} | Defense: {}\nPeculiarities: {:?}\nCommands: train <attribute>, pecs, learn <peculiarity>, wield <item>, wear <armor>, attack <target>, stop, defend auto|none, task <attribute> <difficulty>.",soul.base_attribute("faith"),d.strength,d.passive_defense,d.dodge,d.quickness,soul.mana,d.mana_max,d.base_dr,d.base_sharp_dr,d.armor_dr,d.armor_sharp_dr,if soul.weapon.is_empty(){"unarmed"}else{&soul.weapon},if soul.armor.is_empty(){"none"}else{&soul.armor},if soul.token.is_empty(){"none"}else{&soul.token},soul.defense_mode,soul.peculiarities));
     if let Some(species) = &soul.species {
         if let Some(t) = &species.template {
             out.push_str(&format!(
@@ -47,9 +47,9 @@ pub(in crate::savage_soul) fn score(soul: &SoulData, credits: u64) -> String {
     out
 }
 
-pub(in crate::savage_soul) fn equipment_display(soul: &SoulData) -> String {
+pub(crate) fn equipment_display(soul: &SoulData) -> String {
     format!(
-        "Wielding: {}\nWearing: {}\n",
+        "Wielding: {}\nWearing: {}\nToken: {}\n",
         if soul.weapon.is_empty() {
             "unarmed"
         } else {
@@ -59,6 +59,11 @@ pub(in crate::savage_soul) fn equipment_display(soul: &SoulData) -> String {
             "none"
         } else {
             &soul.armor
+        },
+        if soul.token.is_empty() {
+            "none"
+        } else {
+            &soul.token
         }
     )
 }
@@ -173,6 +178,9 @@ pub(in crate::savage_soul) fn wizard_command(
             .retain(|b| b.player != target && b.npc != target);
     }
     commit(world, target, soul, None)?;
+    if verb == "soulheal" {
+        super::super::death::return_if_void(world, target);
+    }
     if verb == "soulheal" && world.get::<Creature>(target).is_some() {
         let name = world
             .get::<GrimName>(target)

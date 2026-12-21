@@ -8,9 +8,11 @@ lie on table
 lay on table
 stand
 
-In Royal Oak Med Room, placing a carried corpse regenerates the creature
-it belonged to. The table contains and scans it, then announces "Threat
-detected" and vaporizes it after three seconds. This does not heal you.
+In Royal Oak Med Room, placing a carried creature corpse regenerates the
+creature it belonged to. The table contains and scans it, then announces
+"Threat detected" and vaporizes it after three seconds. This does not heal you.
+Only creature corpses can be regenerated on the table. The table rejects
+player remains. See help regenerate.
 
 Sit or lie on the table to restore your own wounds, fatigue and mana,
 and remove poison from the Royal Oak desk. No corpse, XP or credits are needed.

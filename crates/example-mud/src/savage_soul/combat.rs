@@ -283,6 +283,7 @@ fn finish_round(
             || behavior
                 .flee_after_rounds
                 .is_some_and(|limit| battle.rounds >= limit.max(1)));
+    let player_dead = round.pc.injury.is_dead();
     if let Err(error) = commit(world, battle.player, round.pc, None) {
         error!("Combat save failed: {error}");
         combat_end(world, battle.player, "Combat stopped: save failed.", 0);
@@ -299,6 +300,8 @@ fn finish_round(
             format!("{capital} killed.")
         } else if victory {
             format!("{capital} incapacitated.")
+        } else if player_dead {
+            "Combat ends: you are killed.".into()
         } else {
             "Combat ends: you are incapacitated.".into()
         };
@@ -317,6 +320,9 @@ fn finish_round(
                 "\n"
             }),
         );
+    }
+    if player_dead {
+        super::death::on_player_death(world, battle.player);
     }
     if finished {
         return false;

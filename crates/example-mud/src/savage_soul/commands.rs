@@ -2,7 +2,10 @@
 
 use super::*;
 mod display;
-pub(super) use display::{equipment_display, get_from, score, wizard_command};
+mod equip;
+pub(crate) use display::equipment_display;
+pub(super) use display::{get_from, score, wizard_command};
+use equip::{equip_item, remove_item};
 
 pub(super) fn handle_commands(world: &mut World, mut cursor: Local<MessageCursor<EngineCommand>>) {
     let inputs: Vec<_> = cursor
@@ -89,21 +92,7 @@ pub(super) fn run_command(
             format!("Defense set to {arg}. Active defense discards a Ready token when available.")
         }
         "wield" | "wear" => equip_item(world, actor, verb, arg, &mut soul)?,
-        "remove" => {
-            if ["weapon", "all"].contains(&arg) {
-                soul.weapon.clear();
-            }
-            if ["armor", "all"].contains(&arg) {
-                soul.armor.clear();
-                soul.armor_bonus = 0;
-                soul.sharp_armor_bonus = 0;
-                soul.armor_coverage = 0;
-            }
-            if !["weapon", "armor", "all"].contains(&arg) {
-                return Err("Use remove weapon, remove armor, or remove all.".into());
-            }
-            "Equipment removed.".into()
-        }
+        "remove" => remove_item(&mut soul, arg)?,
         "task" => return attempt_task(world, actor, arg, &soul),
         "attack" | "kill" | "trample" | "stomp" => {
             return begin_battle(
@@ -138,58 +127,6 @@ pub(super) fn run_command(
     commit(world, actor, soul, None)?;
     reply(world, actor, message);
     Ok(())
-}
-
-fn equip_item(
-    world: &mut World,
-    actor: Entity,
-    verb: &str,
-    arg: &str,
-    soul: &mut SoulData,
-) -> Result<String, String> {
-    let spec = grim::parse_target(arg, grim::ParseOptions::BEING)
-        .ok_or("Name an item you are carrying.")?;
-    let pack = crate::shop::held(world, actor);
-    let matches = grim::query(
-        &spec,
-        pack.iter()
-            .map(|(e, o)| (*e, o.name.as_str(), o.keywords.as_slice())),
-    );
-    let item = &pack
-        .iter()
-        .find(|(e, _)| Some(e) == matches.first())
-        .ok_or("You are not carrying that item.")?
-        .1;
-    let gear = world
-        .resource::<EquipmentCatalog>()
-        .0
-        .iter()
-        .find(|g| g.name.eq_ignore_ascii_case(&item.name))
-        .ok_or("That item has no Savage Soul equipment definition.")?;
-    if soul.size < gear.min_size || (gear.kind == "armor" && soul.size != gear.min_size) {
-        return Err(format!(
-            "{} requires Size {}{}.",
-            gear.name,
-            gear.min_size,
-            if gear.kind == "weapon" {
-                " or greater"
-            } else {
-                " exactly"
-            }
-        ));
-    }
-    Ok(if verb == "wield" && gear.kind == "weapon" {
-        soul.weapon = item.name.clone();
-        format!("You wield {}.", item.name)
-    } else if verb == "wear" && gear.kind == "armor" {
-        soul.armor = item.name.clone();
-        soul.armor_bonus = gear.armor_bonus;
-        soul.sharp_armor_bonus = gear.sharp_armor_bonus;
-        soul.armor_coverage = gear.armor_coverage;
-        format!("You wear {}.", item.name)
-    } else {
-        return Err("Use wield for a weapon or wear for armor.".into());
-    })
 }
 
 fn attempt_task(
@@ -393,6 +330,7 @@ fn dispatch_immediate(
         }
         "soulheal" | "awardxp" => return (wizard_command(world, actor, verb, arg)).map(|_| true),
         "recover" => return (recover_stun(world, actor, soul.clone())).map(|_| true),
+        "regenerate" => return super::death::regenerate(world, actor).map(|_| true),
         _ => {}
     }
     Ok(false)

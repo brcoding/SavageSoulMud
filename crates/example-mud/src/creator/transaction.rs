@@ -25,11 +25,16 @@ pub(super) fn equip(
 ) -> Vec<String> {
     next.weapon.clear();
     next.armor.clear();
+    next.token.clear();
     next.armor_bonus = 0;
     next.sharp_armor_bonus = 0;
     next.armor_coverage = 0;
     let mut removed = Vec::new();
-    for (name, kind) in [(&live.weapon, "weapon"), (&live.armor, "armor")] {
+    for (name, kind) in [
+        (&live.weapon, "weapon"),
+        (&live.armor, "armor"),
+        (&live.token, "token"),
+    ] {
         if name.is_empty() {
             continue;
         }
@@ -43,6 +48,8 @@ pub(super) fn equip(
         if let Some(g) = gear {
             if kind == "weapon" {
                 next.weapon = name.clone();
+            } else if kind == "token" {
+                next.token = name.clone();
             } else {
                 next.armor = name.clone();
                 next.armor_bonus = g.armor_bonus;
@@ -240,19 +247,7 @@ fn rewritten_snapshot(
         .insert("prompt_maxmana".into(), json!(soul.derived().mana_max));
     after.game_state.insert(
         "equipment_display".into(),
-        json!(format!(
-            "Wielding: {}\nWearing: {}\n",
-            if soul.weapon.is_empty() {
-                "unarmed"
-            } else {
-                &soul.weapon
-            },
-            if soul.armor.is_empty() {
-                "none"
-            } else {
-                &soul.armor
-            }
-        )),
+        json!(crate::savage_soul::equipment_display(soul)),
     );
     for key in ["who", "who_race", "who_gender"] {
         after.restrings.remove(key);

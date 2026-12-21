@@ -73,6 +73,7 @@ const GAME_WORDS: &[&str] = &[
     "accept",
     "soulboy",
     "autowalk",
+    "regenerate",
 ];
 
 pub(crate) fn register(app: &mut App) {

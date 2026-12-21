@@ -173,6 +173,9 @@ pub(crate) fn place(world: &mut World, actor: Entity, arg: &str) -> Result<(), S
     if !item.name.starts_with("corpse of ") || !item.keywords.iter().any(|k| k == "corpse") {
         return Err("Only a corpse can be regenerated on the table.".into());
     }
+    if item.keywords.iter().any(|k| k == "player_corpse") {
+        return Err("A player's remains cannot be regenerated on the medical table.".into());
+    }
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
@@ -185,8 +188,7 @@ pub(crate) fn place(world: &mut World, actor: Entity, arg: &str) -> Result<(), S
     {
         return Err("That corpse has decayed too far to use.".into());
     }
-    // Current generated corpses are NPC-only. Match their display identity to
-    // a species prototype; this never looks up or revives a player save.
+    // Player corpses are rejected above. Match NPC identity to a species prototype.
     let reference = item.name.strip_prefix("corpse of ").unwrap().to_string();
     let name = reference
         .strip_prefix("the ")

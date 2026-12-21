@@ -65,19 +65,7 @@ fn save(
     );
     character.game_state.insert(
         "equipment_display".into(),
-        serde_json::Value::String(format!(
-            "Wielding: {}\nWearing: {}\n",
-            if soul.weapon.is_empty() {
-                "unarmed"
-            } else {
-                &soul.weapon
-            },
-            if soul.armor.is_empty() {
-                "none"
-            } else {
-                &soul.armor
-            }
-        )),
+        serde_json::Value::String(crate::savage_soul::equipment_display(&soul)),
     );
     let mut stored = StoredCharacter::from_components(
         world.get::<GrimName>(actor).ok_or("Missing name.")?,

@@ -57,6 +57,11 @@ pub(super) fn status(world: &mut World, actor: Entity) -> Result<(), String> {
     } else {
         soul.armor.as_str()
     };
+    let token = if soul.token.is_empty() {
+        "none"
+    } else {
+        soul.token.as_str()
+    };
     let (room_name, area_name) = location(world, actor);
     let mut location_line = format!("Location: {room_name} ({area_name})");
     if let Some((dest, remaining)) = super::walk_progress(world, actor) {
@@ -67,7 +72,7 @@ pub(super) fn status(world: &mut World, actor: Entity) -> Result<(), String> {
         "Soulboy Personal Terminal".into(),
         character_line,
         format!(
-            "Wielding: {weapon} | Wearing: {armor} | Load: {:.2} kg ({})",
+            "Wielding: {weapon} | Wearing: {armor} | Token: {token} | Load: {:.2} kg ({})",
             soul.load_kg,
             soul.load_label()
         ),

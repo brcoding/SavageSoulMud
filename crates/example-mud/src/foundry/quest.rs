@@ -339,9 +339,9 @@ fn has_all_requirements(world: &mut World, actor: Entity, stage: &Tier) -> bool 
         return false;
     };
     let pack = crate::shop::held(world, actor);
-    let (weapon, armor) = super::cards::equipped_names(world, actor);
+    let (weapon, armor, token) = super::cards::equipped_names(world, actor);
     stage.requirements.iter().all(|(id, need)| {
-        super::cards::count_item(&catalog, &pack, &weapon, &armor, id, true) >= *need
+        super::cards::count_item(&catalog, &pack, &weapon, &armor, &token, id, true) >= *need
     })
 }
 

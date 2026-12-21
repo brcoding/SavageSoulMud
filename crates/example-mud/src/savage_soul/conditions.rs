@@ -62,6 +62,7 @@ pub(super) fn tick_conditions(world: &mut World) {
         .collect();
     for (e, mut soul) in critical {
         let mut changed = soul.critical_since.is_none();
+        let mut died = false;
         let start = *soul.critical_since.get_or_insert(now);
         if soul.hard_to_kill() {
             if now.saturating_sub(start) >= 57600 {
@@ -88,6 +89,7 @@ pub(super) fn tick_conditions(world: &mut World) {
             if !result.success {
                 soul.injury = rules::InjuryCondition::Dead;
                 reply(world, e, "Your critical injuries overwhelm you. You die.");
+                died = true;
                 break;
             }
             if soul.critical_checks == 5 {
@@ -103,6 +105,9 @@ pub(super) fn tick_conditions(world: &mut World) {
             if let Err(error) = commit(world, e, soul, None) {
                 error!("Critical injury save: {error}");
             }
+        }
+        if died {
+            super::death::on_player_death(world, e);
         }
     }
 }

@@ -214,6 +214,9 @@ pub(crate) fn interact(
     };
     save(world, actor, &state, &soul, &additions)?;
     reply(world, actor, message);
+    if soul.injury.is_dead() {
+        crate::savage_soul::on_player_death(world, actor);
+    }
     Ok(())
 }
 
@@ -264,6 +267,9 @@ pub(crate) fn tick_venom(world: &mut World) {
                 continue;
             }
             reply(world, actor, message);
+            if soul.injury.is_dead() {
+                crate::savage_soul::on_player_death(world, actor);
+            }
             continue;
         }
         if let Err(error) = save(world, actor, &state, &soul, &[]) {

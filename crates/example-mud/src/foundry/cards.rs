@@ -29,7 +29,7 @@ pub(super) fn stage_card(
         .ok_or("No further milestone.")?;
     let catalog = crate::crafting::load(world)?;
     let pack = crate::shop::held(world, actor);
-    let (weapon, armor) = equipped_names(world, actor);
+    let (weapon, armor, token) = equipped_names(world, actor);
     let mut text = if stage.stage_title.is_empty() {
         stage.name.clone()
     } else {
@@ -44,7 +44,7 @@ pub(super) fn stage_card(
             let name = crate::crafting::display(&catalog, id);
             text.push('\n');
             if live {
-                let have = count_item(&catalog, &pack, &weapon, &armor, id, true);
+                let have = count_item(&catalog, &pack, &weapon, &armor, &token, id, true);
                 text.push_str(&format!("[{have}/{need}] {name}"));
             } else {
                 text.push_str(&format!("[ ] {need} {name}"));
@@ -53,7 +53,9 @@ pub(super) fn stage_card(
     } else {
         for goal in &stage.goals {
             text.push('\n');
-            text.push_str(&goal_line(&catalog, &pack, &weapon, &armor, goal, live));
+            text.push_str(&goal_line(
+                &catalog, &pack, &weapon, &armor, &token, goal, live,
+            ));
             if !goal.location.is_empty() {
                 text.push_str(&format!("\n  {}", goal.location));
             }
@@ -74,14 +76,14 @@ pub(super) fn contract_card(
 ) -> Result<String, String> {
     let catalog = crate::crafting::load(world)?;
     let pack = crate::shop::held(world, actor);
-    let (weapon, armor) = equipped_names(world, actor);
+    let (weapon, armor, token) = equipped_names(world, actor);
     let mut text = String::new();
     if !foundry.contract.summary.is_empty() {
         text.push('\n');
         text.push_str(&foundry.contract.summary);
     }
     for (id, need) in &foundry.contract.requirements {
-        let have = count_item(&catalog, &pack, &weapon, &armor, id, true);
+        let have = count_item(&catalog, &pack, &weapon, &armor, &token, id, true);
         text.push_str(&format!(
             "\n[{have}/{need}] {}",
             crate::crafting::display(&catalog, id)
@@ -100,6 +102,7 @@ fn goal_line(
     pack: &[(Entity, StoredObject)],
     weapon: &str,
     armor: &str,
+    token: &str,
     goal: &super::quest::StageGoal,
     live: bool,
 ) -> String {
@@ -110,11 +113,11 @@ fn goal_line(
         super::quest::GoalCheck::CarriedAny { items } => {
             let done = items
                 .iter()
-                .any(|id| count_item(catalog, pack, weapon, armor, id, false) > 0);
+                .any(|id| count_item(catalog, pack, weapon, armor, token, id, false) > 0);
             format!("[{}] {}", if done { "x" } else { " " }, goal.text)
         }
         super::quest::GoalCheck::Deliverable { item, count } => {
-            let have = count_item(catalog, pack, weapon, armor, item, true);
+            let have = count_item(catalog, pack, weapon, armor, token, item, true);
             format!("[{have}/{count}] {}", goal.text)
         }
     }
@@ -125,6 +128,7 @@ pub(super) fn count_item(
     pack: &[(Entity, StoredObject)],
     weapon: &str,
     armor: &str,
+    token: &str,
     id: &str,
     skip_equipped: bool,
 ) -> usize {
@@ -134,14 +138,15 @@ pub(super) fn count_item(
                 && crate::crafting::matches_item(catalog, i, id)
                 && !(skip_equipped
                     && ((!weapon.is_empty() && i.name.eq_ignore_ascii_case(weapon))
-                        || (!armor.is_empty() && i.name.eq_ignore_ascii_case(armor))))
+                        || (!armor.is_empty() && i.name.eq_ignore_ascii_case(armor))
+                        || (!token.is_empty() && i.name.eq_ignore_ascii_case(token))))
         })
         .count()
 }
 
-pub(super) fn equipped_names(world: &World, actor: Entity) -> (String, String) {
+pub(super) fn equipped_names(world: &World, actor: Entity) -> (String, String, String) {
     world
         .get::<crate::savage_rules::SoulData>(actor)
-        .map(|s| (s.weapon.clone(), s.armor.clone()))
+        .map(|s| (s.weapon.clone(), s.armor.clone(), s.token.clone()))
         .unwrap_or_default()
 }

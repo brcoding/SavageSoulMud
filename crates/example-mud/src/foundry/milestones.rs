@@ -9,7 +9,7 @@ pub(super) fn status(world: &mut World, actor: Entity) -> Result<(), String> {
     let catalog = crate::crafting::load(world)?;
     let (tier, contracts) = progress(world, actor);
     let pack = crate::shop::held(world, actor);
-    let (weapon, armor) = equipped_names(world, actor);
+    let (weapon, armor, token) = equipped_names(world, actor);
     let mut text = format!("Foundry Tier {tier}.");
     if tier > 0 {
         let done = foundry
@@ -30,6 +30,7 @@ pub(super) fn status(world: &mut World, actor: Entity) -> Result<(), String> {
             &next.requirements,
             &weapon,
             &armor,
+            &token,
         ));
         text.push_str(&format!(
             "\n{{MRewards{{x: {{W{}{{x XP, {{W{}{{x credits, {{W{}{{x quest points.\n{}",
@@ -46,6 +47,7 @@ pub(super) fn status(world: &mut World, actor: Entity) -> Result<(), String> {
             &foundry.contract.requirements,
             &weapon,
             &armor,
+            &token,
         ));
         text.push_str(&format!(
             "\n{{MRewards{{x: {{W{}{{x XP, {{W{}{{x credits.",
@@ -106,16 +108,17 @@ fn progress(world: &World, actor: Entity) -> (u32, u32) {
     (tier, contracts)
 }
 
-fn equipped_names(world: &World, actor: Entity) -> (String, String) {
+fn equipped_names(world: &World, actor: Entity) -> (String, String, String) {
     world
         .get::<crate::savage_rules::SoulData>(actor)
-        .map(|s| (s.weapon.clone(), s.armor.clone()))
+        .map(|s| (s.weapon.clone(), s.armor.clone(), s.token.clone()))
         .unwrap_or_default()
 }
 
-fn equipped(item: &StoredObject, weapon: &str, armor: &str) -> bool {
+fn equipped(item: &StoredObject, weapon: &str, armor: &str, token: &str) -> bool {
     (!weapon.is_empty() && item.name.eq_ignore_ascii_case(weapon))
         || (!armor.is_empty() && item.name.eq_ignore_ascii_case(armor))
+        || (!token.is_empty() && item.name.eq_ignore_ascii_case(token))
 }
 
 fn checklist(
@@ -124,6 +127,7 @@ fn checklist(
     requirements: &BTreeMap<String, usize>,
     weapon: &str,
     armor: &str,
+    token: &str,
 ) -> String {
     let mut lines = String::new();
     for (id, need) in requirements {
@@ -131,7 +135,7 @@ fn checklist(
             .iter()
             .filter(|(_, i)| {
                 !crate::crafting::expired(i)
-                    && !equipped(i, weapon, armor)
+                    && !equipped(i, weapon, armor, token)
                     && crate::crafting::matches_item(catalog, i, id)
             })
             .count();
@@ -149,6 +153,7 @@ fn take_requirements(
     requirements: &BTreeMap<String, usize>,
     weapon: &str,
     armor: &str,
+    token: &str,
 ) -> Result<HashSet<Entity>, String> {
     let mut removed = HashSet::new();
     for (id, amount) in requirements {
@@ -157,7 +162,7 @@ fn take_requirements(
             .filter(|(e, i)| {
                 !removed.contains(e)
                     && !crate::crafting::expired(i)
-                    && !equipped(i, weapon, armor)
+                    && !equipped(i, weapon, armor, token)
                     && crate::crafting::matches_item(catalog, i, id)
             })
             .map(|(e, _)| *e)
@@ -193,6 +198,7 @@ fn complete_tier(
         &next.requirements,
         &soul.weapon,
         &soul.armor,
+        &soul.token,
     )?;
     soul.total_xp = soul.total_xp.checked_add(next.xp).ok_or("XP overflow.")?;
     character.credits = character
@@ -241,6 +247,7 @@ fn complete_contract(
         &foundry.contract.requirements,
         &soul.weapon,
         &soul.armor,
+        &soul.token,
     )?;
     soul.total_xp = soul
         .total_xp

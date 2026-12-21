@@ -37,6 +37,7 @@ pub(super) fn plan_recipe(
         .ok_or("Your character record is unavailable.")?;
     let weapon = soul.weapon.clone();
     let armor = soul.armor.clone();
+    let token = soul.token.clone();
     let mut removed = HashSet::new();
     for (id, amount) in &r.ingredients {
         let amount = amount
@@ -50,7 +51,7 @@ pub(super) fn plan_recipe(
             .filter(|(e, i)| {
                 !removed.contains(e)
                     && !expired(i)
-                    && !equipped(i, &weapon, &armor)
+                    && !equipped(i, &weapon, &armor, &token)
                     && (verb != "reduce" || target.is_some_and(|t| t == *e))
                     && (matches_item(catalog, i, id)
                         || (verb == "reduce"
@@ -159,7 +160,8 @@ pub(super) fn finish_recipe(
     say(world, actor, text)
 }
 
-fn equipped(item: &StoredObject, weapon: &str, armor: &str) -> bool {
+fn equipped(item: &StoredObject, weapon: &str, armor: &str, token: &str) -> bool {
     (!weapon.is_empty() && item.name.eq_ignore_ascii_case(weapon))
         || (!armor.is_empty() && item.name.eq_ignore_ascii_case(armor))
+        || (!token.is_empty() && item.name.eq_ignore_ascii_case(token))
 }

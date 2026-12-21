@@ -28,6 +28,7 @@ impl Default for SoulData {
             armor_coverage: 0,
             weapon: String::new(),
             armor: String::new(),
+            token: String::new(),
             defense_mode: "auto".into(),
             critical_since: None,
             critical_checks: 0,

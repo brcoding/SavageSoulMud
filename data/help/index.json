@@ -136,6 +136,19 @@
     "file": "conditions.md"
   },
   {
+    "id": "regenerate",
+    "title": "Death and regeneration",
+    "category": "Character",
+    "aliases": [
+      "die",
+      "resurrection",
+      "phoenix token",
+      "resurrection token"
+    ],
+    "wizard": false,
+    "file": "regenerate.md"
+  },
+  {
     "id": "load",
     "title": "Carried load and equipment",
     "category": "Guides",

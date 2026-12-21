@@ -282,6 +282,10 @@ fn reconcile_equipment(world: &mut World, entity: Entity, mut soul: SoulData) {
         soul.armor_coverage = 0;
         changed = true;
     }
+    if !soul.token.is_empty() && !owns(&soul.token) {
+        soul.token.clear();
+        changed = true;
+    }
     if changed {
         if let Err(error) = commit(world, entity, soul, None) {
             error!("Equipment reconciliation: {error}");

@@ -11,7 +11,10 @@ mod state;
 pub(crate) use state::after_rebuild;
 use state::{commit, hydrate};
 mod commands;
-use commands::{equipment_display, handle_commands};
+pub(crate) use commands::equipment_display;
+use commands::handle_commands;
+mod death;
+pub(crate) use death::on_player_death;
 mod narration;
 use narration::avoided_strike;
 mod combat;
@@ -113,6 +116,7 @@ impl Plugin for SavageSoulPlugin {
             .insert_resource(EquipmentCatalog(catalog))
             .init_resource::<Battles>()
             .init_resource::<Resting>()
+            .init_resource::<death::DeathWhispers>()
             .init_resource::<crate::royal_oak::Progress>()
             .init_resource::<crate::foundry::NodeCooldowns>()
             .init_resource::<crate::soulboy::AutoWalks>()
@@ -126,6 +130,7 @@ impl Plugin for SavageSoulPlugin {
                     tick_battles,
                     tick_conditions,
                     crate::desk::tick_venom,
+                    death::tick,
                     crate::royal_oak::tick,
                     crate::foundry::tick,
                     crate::foundry::on_say,

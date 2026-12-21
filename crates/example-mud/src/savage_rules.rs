@@ -96,6 +96,7 @@ pub struct SoulData {
     pub armor_coverage: i32,
     pub weapon: String,
     pub armor: String,
+    pub token: String,
     pub defense_mode: String,
     pub critical_since: Option<u64>,
     pub critical_checks: u8,

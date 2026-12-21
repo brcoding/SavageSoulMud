@@ -177,6 +177,7 @@ fn run_recipe(
         let (_, item) = target.ok_or("You are not carrying that item.")?;
         if item.name.eq_ignore_ascii_case(&soul.weapon)
             || item.name.eq_ignore_ascii_case(&soul.armor)
+            || item.name.eq_ignore_ascii_case(&soul.token)
         {
             return Err("Remove or unwield that item before reducing it.".into());
         }

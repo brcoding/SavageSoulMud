@@ -33,6 +33,7 @@ struct Ctx<'a> {
     foundry: Option<&'a crate::foundry::Catalog>,
     weapon: &'a str,
     armor: &'a str,
+    token: &'a str,
 }
 
 struct Sets {
@@ -154,6 +155,9 @@ fn is_key(ctx: &Ctx, item: &StoredObject, sets: &Sets) -> bool {
     {
         return true;
     }
+    if gear_kind(ctx, item, "token") {
+        return true;
+    }
     (has_key(item, "key") || has_key(item, "ROGateKey"))
         && !is_weapon(ctx, item)
         && !is_armor(ctx, item)
@@ -207,18 +211,24 @@ fn format_pack(items: &[StoredObject], ctx: &Ctx) -> String {
     };
     let mut wielded = false;
     let mut worn = false;
+    let mut tokened = false;
     let mut buckets: BTreeMap<&str, BTreeMap<String, usize>> = BTreeMap::new();
     for item in items {
         let mut label = item.name.clone();
         let wielded_this =
             !wielded && !ctx.weapon.is_empty() && item.name.eq_ignore_ascii_case(ctx.weapon);
         let worn_this = !worn && !ctx.armor.is_empty() && item.name.eq_ignore_ascii_case(ctx.armor);
+        let token_this =
+            !tokened && !ctx.token.is_empty() && item.name.eq_ignore_ascii_case(ctx.token);
         if wielded_this {
             label = format!("{} {{G(wielded){{x", item.name);
             wielded = true;
         } else if worn_this {
             label = format!("{} {{G(worn){{x", item.name);
             worn = true;
+        } else if token_this {
+            label = format!("{} {{G(worn){{x", item.name);
+            tokened = true;
         }
         let cat = if is_key(ctx, item, &sets) {
             "Key Items"
@@ -275,6 +285,7 @@ pub(crate) fn show(world: &mut World, actor: Entity) {
             foundry: foundry.as_ref(),
             weapon: &soul.weapon,
             armor: &soul.armor,
+            token: &soul.token,
         },
     );
     world.write_message(InfoMessage {
@@ -304,6 +315,7 @@ mod tests {
             foundry: None,
             weapon,
             armor,
+            token: "",
         }
     }
 
