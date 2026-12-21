@@ -93,7 +93,7 @@ pub(super) fn help(world: &mut World, actor: Entity) -> Result<(), String> {
         actor,
         "\
 Soulboy Help
-Overview: soulboy, soulboy status
+Overview: soulboy, soulboy status (shortcut: sb)
 Character: stats, quests, pack, gear, race, pecs, train, crafting/recipes/resources/reductions
 World and Settings: map, areas, who, where, settings
 Navigation: find <place>, walk <place>, stop, autowalk <place>

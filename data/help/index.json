@@ -1048,7 +1048,8 @@
       "soulboy quests",
       "soulboy help",
       "data pad",
-      "pad"
+      "pad",
+      "sb"
     ],
     "file": "soulboy.md",
     "wizard": false

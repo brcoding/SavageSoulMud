@@ -141,10 +141,7 @@ fn show_find(world: &mut World, actor: Entity, query: &str) -> Result<(), String
 
 pub(super) fn walk_progress(world: &World, actor: Entity) -> Option<(String, usize)> {
     let walk = world.get_resource::<AutoWalks>()?.walks.get(&actor)?;
-    Some((
-        walk.destination_name.clone(),
-        walk.steps.len() + usize::from(walk.awaiting.is_some()),
-    ))
+    Some((walk.destination_name.clone(), walk.steps.len()))
 }
 
 /// Bare `soulboy` shows the hub. Other verbs open modules, search, walk, or stop.

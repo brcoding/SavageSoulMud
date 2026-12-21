@@ -2,6 +2,8 @@ Soulboy personal hub and navigation
 
 Carry your Soulboy to inspect your character, track quests, view the world, adjust settings, and navigate. Nurse Sue in the medical center hub gives a free replacement if you arrive without one.
 
+Use sb as a shortcut for soulboy, such as sb, sb stats, sb quests, sb walk <place>, and sb stop.
+
 Hub and Character
 
   soulboy / soulboy status       Show your overview, condition, XP, credits, location, quests, and active walk.

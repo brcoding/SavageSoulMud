@@ -83,6 +83,13 @@ pub(crate) fn register(app: &mut App) {
         return;
     };
     register_words(&mut registry, GAME_WORDS);
+    registry.register("sb", |rest| {
+        Some(Command::SavageSoul {
+            verb: "soulboy".into(),
+            arg: rest.into(),
+        })
+    });
+    registry.deprioritize("sb");
     registry.replace("look", look);
     registry.replace("read", |rest| {
         (!rest.is_empty()).then(|| look(rest)).flatten()
@@ -300,6 +307,21 @@ mod tests {
         );
         assert!(
             matches!(registry.resolve("autowalk", "gate"), Some(Command::SavageSoul { verb, .. }) if verb == "autowalk")
+        );
+        assert!(
+            matches!(registry.resolve("sb", ""), Some(Command::SavageSoul { verb, arg }) if verb == "soulboy" && arg.is_empty())
+        );
+        assert!(
+            matches!(registry.resolve("sb", "stats"), Some(Command::SavageSoul { verb, arg }) if verb == "soulboy" && arg == "stats")
+        );
+        assert!(
+            matches!(registry.resolve("sb", "walk gate"), Some(Command::SavageSoul { verb, arg }) if verb == "soulboy" && arg == "walk gate")
+        );
+        assert_eq!(
+            registry.resolve("s", ""),
+            Some(Command::Move {
+                direction: Cardinal::South
+            })
         );
     }
 }

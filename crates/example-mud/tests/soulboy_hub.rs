@@ -237,3 +237,39 @@ fn soulboy_unknown_module_args_return_clean_errors() {
     mud.send(s, "soulboy crafting nonexistent")
         .assert_contains("No recipe by that name.");
 }
+
+#[test]
+fn sb_shortcut_opens_hub_and_modules() {
+    let mut mud = Mud::with_savage_soul();
+    let s = with_soulboy(&mut mud, "sbhub@example.com", "Sbhub");
+    mud.send(s, "sb")
+        .assert_contains("Soulboy Personal Terminal")
+        .assert_contains("Sbhub");
+    mud.send(s, "sb stats").assert_contains("Savage Soul");
+    mud.send(s, "sb quests").assert_contains("Quest Log");
+    mud.send(s, "sb find Foundry Concourse")
+        .assert_contains("Foundry Concourse");
+    mud.send(s, "help sb")
+        .assert_contains("Soulboy personal hub")
+        .assert_contains("soulboy stats");
+}
+
+#[test]
+fn sb_walk_stop_and_stats_keep_autowalk() {
+    let mut mud = Mud::with_savage_soul();
+    let s = with_soulboy(&mut mud, "sbwalk@example.com", "Sbwalk");
+    mud.send(s, "goto southfield:southfieldcityeast02")
+        .assert_contains("East Southfield");
+    mud.set_tick_step(Duration::from_millis(70));
+    mud.send(s, "sb walk Royal Oak Med Room")
+        .assert_contains("Walking");
+    mud.send(s, "sb stats")
+        .assert_contains("Savage Soul")
+        .assert_excludes("Soulboy stops auto-walk.")
+        .assert_excludes("arrived at");
+    let walking = mud.send(s, "sb");
+    walking.assert_contains("Auto-walk:");
+    assert_steps_left(walking.text());
+    mud.send(s, "sb stop")
+        .assert_contains("Soulboy stops auto-walk.");
+}
