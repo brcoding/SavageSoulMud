@@ -70,6 +70,8 @@ struct RoomBlueprint {
     description: String,
     #[serde(default)]
     dark: bool,
+    #[serde(default)]
+    terrain: Option<crate::soulboy::RoomTerrain>,
     /// direction name (`"north"`) -> destination room **Grim ID** (not slug),
     /// so renaming a room's slug never breaks the link.
     #[serde(default)]
@@ -286,6 +288,9 @@ fn stamp_area_rooms(
             .id();
         if r.dark {
             commands.entity(entity).insert(grim::RoomDarkness);
+        }
+        if let Some(terrain) = r.terrain {
+            commands.entity(entity).insert(terrain);
         }
         room_ents.insert(r.id, entity);
     }

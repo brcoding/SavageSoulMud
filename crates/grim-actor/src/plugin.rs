@@ -19,6 +19,12 @@ use crate::commands::quit;
 use crate::commands::recall;
 use crate::commands::shutdown;
 use crate::commands::title;
+/// Ordering handle so game plugins can cancel work before a queued walk lands.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ActorSystems {
+    Move,
+}
+
 /// Registers the actor command verbs: `look`, `map`, `config`, `desc`,
 /// `move`/`goto`/`recall`, `quit`, `title`, and the admin `shutdown` gate.
 /// Also seeds the player-config registry (`minimap`, default on) — the

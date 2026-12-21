@@ -17,8 +17,8 @@ pub use grim_core::*;
 pub mod prelude;
 pub use grim_actor::visibility::Visibility;
 pub use grim_actor::{
-    Actor, AttemptWalk, Character, Creature, DarkVision, InRoom, Linkdead, OutputHistory, Player,
-    Role, StoredCharacter, StoredObject,
+    Actor, ActorSystems, AttemptWalk, Character, Creature, DarkVision, InRoom, Linkdead,
+    OutputHistory, Player, Role, StoredCharacter, StoredObject,
 };
 pub use grim_auth::{
     AccessibilityOnboarding, AuthPlugin, AuthSystems, CharacterBuildMode,

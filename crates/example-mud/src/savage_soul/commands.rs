@@ -328,6 +328,8 @@ fn dispatch_immediate(
             return Ok(true);
         }
         "activate" => return (crate::royal_oak::activate(world, actor, arg)).map(|_| true),
+        "soulboy" => return (crate::soulboy::command(world, actor, arg)).map(|_| true),
+        "autowalk" => return (crate::soulboy::walk_command(world, actor, arg)).map(|_| true),
         "read_work_slip" => return crate::foundry::read_work_slip(world, actor, arg).map(|_| true),
         "inspect" | "read_note" => {
             if verb == "read_note" {
@@ -372,6 +374,15 @@ fn dispatch_immediate(
             return Ok(true);
         }
         "stop" => {
+            let walking = crate::soulboy::cancel(world, actor, true);
+            let fighting = world
+                .resource::<Battles>()
+                .0
+                .iter()
+                .any(|b| b.player == actor);
+            if walking && !fighting {
+                return Ok(true);
+            }
             world
                 .resource_mut::<Battles>()
                 .0

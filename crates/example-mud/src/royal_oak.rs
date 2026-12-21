@@ -223,7 +223,13 @@ fn defeat(world: &mut World, actor: Entity, npc: Entity) -> Result<(), String> {
 }
 
 pub(crate) fn activate(world: &mut World, actor: Entity, arg: &str) -> Result<(), String> {
-    if !arg.trim().eq_ignore_ascii_case("soulboy") {
+    let trimmed = arg.trim();
+    if let Some((head, rest)) = trimmed.split_once(char::is_whitespace) {
+        if head.eq_ignore_ascii_case("soulboy") {
+            return crate::soulboy::command(world, actor, rest);
+        }
+    }
+    if !trimmed.eq_ignore_ascii_case("soulboy") {
         return Err("Use activate soulboy.".into());
     }
     if !crate::shop::held(world, actor)
@@ -243,7 +249,7 @@ pub(crate) fn activate(world: &mut World, actor: Entity, arg: &str) -> Result<()
         .get("quest_points")
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
-    let mut text = format!("Soulboy\nQuests: {quests}\nQuest points: {points}\nUse score, train, pecs and help for your character record.");
+    let mut text = format!("Soulboy\nQuests: {quests}\nQuest points: {points}\nUse score, train, pecs and help for your character record.\nNavigation: soulboy find <place>, soulboy walk <place>, soulboy stop.");
     if let Some(note) = crate::foundry::quest_note(world, actor) {
         text.push('\n');
         text.push_str(&note);

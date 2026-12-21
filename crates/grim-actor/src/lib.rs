@@ -33,7 +33,7 @@ pub use character::{Character, Role};
 pub use occupants::{beings_in, in_room, is_addressable, Beings};
 pub use placement::InRoom;
 pub use player::{Linkdead, OutputHistory, Player};
-pub use plugin::ActorPlugin;
+pub use plugin::{ActorPlugin, ActorSystems};
 pub use stored::{StoredCharacter, StoredObject};
 pub use transition::{AttemptEnter, AttemptLeave, AttemptWalk, Enter, Leave};
 
