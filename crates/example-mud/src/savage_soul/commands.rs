@@ -330,7 +330,7 @@ fn dispatch_immediate(
             combat_end(world, actor, "You stop attacking.", 0);
             return Ok(true);
         }
-        "soulheal" | "awardxp" | "awardcredits" | "createitem" => {
+        "soulheal" | "awardxp" | "awardcredits" | "createitem" | "zap" | "peace" => {
             return (wizard_command(world, actor, verb, arg)).map(|_| true)
         }
         "recover" => return (recover_stun(world, actor, soul.clone())).map(|_| true),

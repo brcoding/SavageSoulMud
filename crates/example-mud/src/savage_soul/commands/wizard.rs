@@ -1,8 +1,9 @@
-//! Wizard recovery, awards, and item creation.
+//! Wizard recovery, awards, item creation, and combat overrides.
 
 use super::*;
 use grim::components::{Description, Keywords, RoomDescription};
 use grim::StoredObject;
+mod combat;
 mod items;
 use items::{
     credit_amount, custom_object, list_text, load_kg, lookup, merge_catalog, parse_awardcredits,
@@ -21,6 +22,8 @@ pub(in crate::savage_soul) fn wizard_command(
     match verb {
         "awardcredits" => award_credits(world, actor, arg),
         "createitem" => create_item(world, actor, arg),
+        "zap" => combat::zap(world, actor, arg),
+        "peace" => combat::peace(world, actor, arg),
         _ => restore_or_xp(world, actor, verb, arg),
     }
 }

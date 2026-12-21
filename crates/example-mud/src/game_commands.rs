@@ -76,6 +76,8 @@ const GAME_WORDS: &[&str] = &[
     "soulboy",
     "autowalk",
     "regenerate",
+    "zap",
+    "peace",
 ];
 
 pub(crate) fn register(app: &mut App) {
@@ -366,5 +368,47 @@ mod tests {
             registry.resolve("c", ""),
             Some(cmd) if !matches!(cmd, Command::SavageSoul { .. })
         ));
+    }
+
+    #[test]
+    fn wizard_combat_commands_keep_engine_prefixes() {
+        let mut app = App::new();
+        app.add_plugins(grim::GrimHeadlessPlugins);
+        register(&mut app);
+        let registry = app.world().resource::<CommandRegistry<Command>>();
+        assert!(
+            matches!(registry.resolve("zap", "rat"), Some(Command::SavageSoul { verb, .. }) if verb == "zap")
+        );
+        assert!(
+            matches!(registry.resolve("peace", ""), Some(Command::SavageSoul { verb, .. }) if verb == "peace")
+        );
+        assert!(
+            matches!(registry.resolve("pecs", ""), Some(Command::SavageSoul { verb, .. }) if verb == "pecs")
+        );
+        assert!(
+            matches!(registry.resolve("pe", ""), Some(Command::SavageSoul { verb, .. }) if verb == "pecs")
+        );
+        assert!(
+            matches!(registry.resolve("put", "item"), Some(Command::SavageSoul { verb, .. }) if verb == "put")
+        );
+        assert!(
+            matches!(registry.resolve("prompt", ""), Some(Command::SavageSoul { verb, .. }) if verb == "prompt")
+        );
+        assert!(
+            matches!(registry.resolve("zebedee", ""), Some(Command::SavageSoul { verb, .. }) if verb == "zebedee")
+        );
+        assert!(
+            matches!(registry.resolve("z", ""), Some(Command::SavageSoul { verb, .. }) if verb == "zebedee")
+        );
+        assert!(
+            !matches!(registry.resolve("p", ""), Some(Command::SavageSoul { verb, .. }) if verb == "peace")
+        );
+        assert_eq!(registry.resolve("q", ""), Some(Command::Quit));
+        assert_eq!(
+            registry.resolve("s", ""),
+            Some(Command::Move {
+                direction: Cardinal::South
+            })
+        );
     }
 }

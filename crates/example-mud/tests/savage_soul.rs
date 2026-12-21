@@ -235,3 +235,203 @@ fn createitem_heavy_load_persists_action_restriction() {
         serde_json::json!(true)
     );
 }
+
+fn walk(mud: &mut Mud, session: harness::Session, path: &[&str]) {
+    for step in path {
+        let _ = mud.send(session, step);
+    }
+}
+
+fn to_rats(mud: &mut Mud, session: harness::Session) {
+    walk(
+        mud,
+        session,
+        &[
+            "east",
+            "east",
+            "northeast",
+            "east",
+            "east",
+            "east",
+            "east",
+            "north",
+            "east",
+            "east",
+        ],
+    );
+}
+
+fn to_trader(mud: &mut Mud, session: harness::Session) {
+    walk(mud, session, &["east", "east", "north", "north", "west"]);
+}
+
+fn fortify_duel(mud: &mut Mud, player: &str, npc: &str) {
+    mud.set_tick_step(std::time::Duration::from_millis(100));
+    for name in [player, npc] {
+        mud.edit_soul(name, |s| {
+            s.attribute_modifiers.insert("body".into(), 100);
+        });
+    }
+}
+
+#[test]
+fn non_wizard_cannot_zap_or_peace() {
+    let mut mud = Mud::with_savage_soul();
+    let s = enter(&mut mud, "nozap@example.com", "Nozap");
+    to_rats(&mut mud, s);
+    mud.send(s, "look").assert_contains("rat");
+    mud.send(s, "zap rat")
+        .assert_contains("That command requires wizard privileges.");
+    mud.send(s, "look")
+        .assert_contains("rat")
+        .assert_excludes("corpse of the rat");
+    fortify_duel(&mut mud, "Nozap", "rat");
+    mud.send(s, "attack rat").assert_contains("Combat begins");
+    mud.send(s, "peace")
+        .assert_contains("That command requires wizard privileges.");
+    assert!(mud
+        .saved_character("Nozap")
+        .game_state
+        .contains_key("combat_opponent"));
+    mud.send(s, "stop").assert_contains("You stop attacking");
+}
+
+#[test]
+fn wizard_zap_kills_mob_stops_duel_and_refuses_bad_targets() {
+    let mut mud = Mud::with_savage_soul();
+    let wiz = enter(&mut mud, "zapwiz@example.com", "Zapwiz");
+    let prey = enter(&mut mud, "prey@example.com", "Prey");
+    mud.edit_character("Zapwiz", |c| c.roles.push(grim::Role::Admin));
+    to_rats(&mut mud, wiz);
+    to_rats(&mut mud, prey);
+    mud.send(wiz, "zap").assert_contains("Use zap <mob>.");
+    mud.send(wiz, "zap nobody")
+        .assert_contains("That creature is not here.");
+    mud.send(wiz, "zap Prey")
+        .assert_contains("That creature is not here.");
+    fortify_duel(&mut mud, "Prey", "rat");
+    mud.send(prey, "attack rat")
+        .assert_contains("Combat begins");
+    mud.send(prey, "train body")
+        .assert_contains("Finish combat before changing your build or equipment.");
+    let xp_before = mud.saved_character("Prey").game_state["savage_soul"]["total_xp"].clone();
+    mud.send(wiz, "zap rat")
+        .assert_contains("You zap rat, killing it instantly.");
+    mud.recv(prey)
+        .assert_contains("rat is struck down.")
+        .assert_contains("XP +0.")
+        .assert_contains("Zapwiz zaps rat, killing it instantly.");
+    mud.send(wiz, "look")
+        .assert_contains("The corpse of the rat lies here.");
+    mud.send(prey, "train").assert_contains("Unspent XP:");
+    assert_eq!(
+        mud.saved_character("Prey").game_state["savage_soul"]["total_xp"],
+        xp_before
+    );
+    let mut later = String::new();
+    for _ in 0..8 {
+        later.push_str(mud.send(prey, "look").text());
+    }
+    assert!(!later.contains("Rat killed"), "{later}");
+}
+
+#[test]
+fn hidden_wizard_zap_and_peace_do_not_leak_name() {
+    let mut mud = Mud::with_savage_soul();
+    let wiz = enter(&mut mud, "hidewiz@example.com", "Hidewiz");
+    let observer = enter(&mut mud, "seer@example.com", "Seer");
+    mud.edit_character("Hidewiz", |c| c.roles.push(grim::Role::Admin));
+    to_rats(&mut mud, wiz);
+    to_rats(&mut mud, observer);
+    mud.send(wiz, "wizinvis on")
+        .assert_contains("invisibility on");
+    let _ = mud.recv(observer);
+    fortify_duel(&mut mud, "Seer", "rat");
+    mud.send(observer, "attack rat")
+        .assert_contains("Combat begins");
+    mud.send(wiz, "peace")
+        .assert_contains("Peace settles over the room.");
+    mud.recv(observer)
+        .assert_contains("A calm wave settles over the room. All fighting stops.")
+        .assert_excludes("Hidewiz");
+    mud.send(wiz, "zap rat")
+        .assert_contains("You zap rat, killing it instantly.");
+    mud.recv(observer)
+        .assert_contains("A bolt of force strikes rat, killing it instantly.")
+        .assert_excludes("Hidewiz");
+}
+
+#[test]
+fn wizard_peace_stops_room_fights_and_leaves_other_rooms() {
+    let mut mud = Mud::with_savage_soul();
+    let wiz = enter(&mut mud, "peacewiz@example.com", "Peacewiz");
+    let hunter = enter(&mut mud, "peacehunt@example.com", "Peacehunt");
+    let trader = enter(&mut mud, "peacetrade@example.com", "Peacetrade");
+    mud.edit_character("Peacewiz", |c| c.roles.push(grim::Role::Admin));
+    to_trader(&mut mud, wiz);
+    mud.send(wiz, "peace")
+        .assert_contains("There is no fighting here.");
+    mud.send(wiz, "peace now")
+        .assert_contains("Use peace with no arguments.");
+    to_trader(&mut mud, hunter);
+    to_rats(&mut mud, trader);
+    fortify_duel(&mut mud, "Peacehunt", "Trader Sam");
+    fortify_duel(&mut mud, "Peacetrade", "rat");
+    mud.send(hunter, "attack sam")
+        .assert_contains("Combat begins");
+    mud.send(trader, "attack rat")
+        .assert_contains("Combat begins");
+    mud.send(wiz, "peace")
+        .assert_contains("Peace settles over the room. Stopped 1 duel.");
+    mud.send(trader, "train body")
+        .assert_contains("Finish combat before changing your build or equipment.");
+    mud.recv(hunter)
+        .assert_contains("Peacewiz restores peace to the room. All fighting stops.");
+    mud.send(hunter, "train").assert_contains("Unspent XP:");
+    let mut later = String::new();
+    for _ in 0..8 {
+        later.push_str(mud.send(hunter, "look").text());
+    }
+    assert!(!later.contains("Sam killed"), "{later}");
+    mud.send(wiz, "peace")
+        .assert_contains("There is no fighting here.");
+}
+
+#[test]
+fn wizard_zap_refuses_contained_medical_table_creature() {
+    let mut mud = Mud::with_savage_soul();
+    let wiz = enter(&mut mud, "tablezap@example.com", "Tablezap");
+    mud.edit_character("Tablezap", |c| c.roles.push(grim::Role::Admin));
+    to_rats(&mut mud, wiz);
+    mud.send(wiz, "zap rat")
+        .assert_contains("You zap rat, killing it instantly.");
+    mud.send(wiz, "get corpse")
+        .assert_contains("You pick up corpse of the rat");
+    walk(
+        &mut mud,
+        wiz,
+        &[
+            "west",
+            "west",
+            "south",
+            "west",
+            "west",
+            "west",
+            "west",
+            "southwest",
+            "west",
+            "west",
+        ],
+    );
+    mud.send(wiz, "look").assert_contains("Royal Oak Med Room");
+    mud.set_tick_step(std::time::Duration::from_millis(100));
+    mud.send(wiz, "put corpse on table")
+        .assert_contains("regenerates the rat")
+        .assert_contains("containment field");
+    mud.send(wiz, "zap rat")
+        .assert_contains("The table's containment field prevents you from zapping it.");
+    mud.send(wiz, "look")
+        .assert_contains("alive on the medical table")
+        .assert_contains("containment field")
+        .assert_excludes("corpse of the rat");
+}

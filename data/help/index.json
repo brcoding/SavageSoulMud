@@ -654,6 +654,22 @@
     "file": "createitem.md"
   },
   {
+    "id": "zap",
+    "title": "Zapping a creature",
+    "category": "Wizard",
+    "aliases": [],
+    "wizard": true,
+    "file": "zap.md"
+  },
+  {
+    "id": "peace",
+    "title": "Stopping combat in a room",
+    "category": "Wizard",
+    "aliases": [],
+    "wizard": true,
+    "file": "peace.md"
+  },
+  {
     "id": "goto",
     "title": "Wizard teleport",
     "category": "Wizard",
