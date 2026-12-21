@@ -5,6 +5,7 @@ use grim::events::InfoMessage;
 use grim::{Actor, CarriedBy, Character, InRoom, Object, StoredCharacter, StoredObject};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashSet};
+mod listing;
 mod transaction;
 use transaction::{finish_recipe, plan_recipe};
 
@@ -42,6 +43,8 @@ pub(crate) struct Recipe {
     pub(crate) unavailable: Option<String>,
     #[serde(default)]
     pub(crate) tier: u32,
+    #[serde(default)]
+    pub(crate) source: String,
 }
 pub(crate) fn load(world: &World) -> Result<Catalog, String> {
     let path = world
@@ -92,38 +95,6 @@ pub(crate) fn display(catalog: &Catalog, id: &str) -> String {
         .map(|i| i.name.clone())
         .unwrap_or_else(|| id.replace('-', " "))
 }
-fn details(catalog: &Catalog, r: &Recipe) -> String {
-    let list = |values: &BTreeMap<String, usize>| {
-        values
-            .iter()
-            .map(|(id, n)| format!("{n} {}", display(catalog, id)))
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    format!(
-        "{}\nIngredients: {}\nTools: {}\nProduces: {}{}",
-        r.name,
-        list(&r.ingredients),
-        if r.tools.is_empty() {
-            "none".into()
-        } else {
-            r.tools
-                .iter()
-                .map(|id| display(catalog, id))
-                .collect::<Vec<_>>()
-                .join(", ")
-        },
-        list(&r.products),
-        r.unavailable
-            .as_ref()
-            .map(|reason| format!("\nUnavailable: {reason}"))
-            .unwrap_or_default()
-    ) + &if r.tier > 0 {
-        format!("\nRequires: Foundry Tier {}", r.tier)
-    } else {
-        String::new()
-    }
-}
 pub(crate) fn command(
     world: &mut World,
     actor: Entity,
@@ -162,7 +133,8 @@ pub(crate) fn command(
     };
     let listing = verb == "recipes" || verb == "reductions";
     if listing || arg.trim().is_empty() {
-        let text = recipe_listing(&catalog, entries, verb, arg)?;
+        let player_tier = crate::foundry::player_tier(world, actor);
+        let text = listing::recipe_listing(&catalog, entries, verb, arg, player_tier)?;
         return say(world, actor, text);
     }
     run_recipe(world, actor, verb, arg, &catalog, &pack, entries)
@@ -296,58 +268,6 @@ fn say(world: &mut World, actor: Entity, text: String) -> Result<(), String> {
     Ok(())
 }
 
-fn recipe_listing(
-    catalog: &Catalog,
-    entries: &[Recipe],
-    verb: &str,
-    arg: &str,
-) -> Result<String, String> {
-    let text = if arg.trim().is_empty() {
-        format!(
-            "{}:\n{}\nUse {} <name> for requirements.",
-            if verb == "reductions" {
-                "Reductions"
-            } else {
-                "Recipes"
-            },
-            entries
-                .iter()
-                .map(|r| format!(
-                    "{}{}{}",
-                    r.name,
-                    if r.unavailable.is_some() {
-                        " (unavailable)"
-                    } else {
-                        ""
-                    },
-                    if r.tier > 0 {
-                        format!(" (tier {})", r.tier)
-                    } else {
-                        String::new()
-                    }
-                ))
-                .collect::<Vec<_>>()
-                .join("\n"),
-            if verb == "reductions" {
-                "reductions"
-            } else {
-                "recipes"
-            }
-        )
-    } else {
-        let r = entries
-            .iter()
-            .find(|r| {
-                normal(&r.name) == normal(arg)
-                    || normal(&r.id) == normal(arg)
-                    || r.aliases.iter().any(|a| normal(a) == normal(arg))
-            })
-            .ok_or("No recipe by that name. Use recipes or reductions.")?;
-        details(catalog, r)
-    };
-    Ok(text)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -378,6 +298,7 @@ mod tests {
             products: BTreeMap::new(),
             unavailable: None,
             tier: 1,
+            source: String::new(),
         };
         let player_tier = 0;
         assert!(recipe.tier > player_tier);

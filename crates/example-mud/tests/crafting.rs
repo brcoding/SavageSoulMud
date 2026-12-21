@@ -159,3 +159,53 @@ fn recovered_morlock_lenses_open_panel_and_save_reward() {
         1
     );
 }
+
+#[test]
+fn recipes_and_reductions_list_organized_sections() {
+    let mut mud = Mud::with_savage_soul();
+    let (s, _) = mud.connect();
+    for line in [
+        "lists@example.com",
+        "y",
+        "secretpw",
+        "c",
+        "Lister",
+        "1",
+        "human",
+        "",
+    ] {
+        let _ = mud.send(s, line);
+    }
+    mud.edit_character("Lister", |c| c.roles.push(grim::Role::Admin));
+    mud.send(s, "recipes")
+        .assert_contains("Recipes:")
+        .assert_contains("General and Metalshop:")
+        .assert_contains("Foundry Tier 0:")
+        .assert_contains("Foundry Tier 1:")
+        .assert_contains("Foundry Tier 2:")
+        .assert_contains("Foundry Tier 3:")
+        .assert_contains("[locked]")
+        .assert_contains("chisel")
+        .assert_contains("iron ingot")
+        .assert_contains("steel billet");
+    mud.send(s, "reductions")
+        .assert_contains("Reductions:")
+        .assert_contains("Foundry Salvage:")
+        .assert_contains("Butchery:")
+        .assert_contains("Dismantling:")
+        .assert_contains("scrap skitterer corpse")
+        .assert_contains("rat corpse")
+        .assert_contains("gh3 round");
+    mud.send(s, "reduce")
+        .assert_contains("Reductions:")
+        .assert_contains("Foundry Salvage:")
+        .assert_contains("Butchery:")
+        .assert_contains("Dismantling:");
+    mud.send(s, "east")
+        .assert_contains("Sue gives you a Soulboy");
+    mud.send(s, "sb recipes")
+        .assert_contains("Recipes:")
+        .assert_contains("General and Metalshop:")
+        .assert_contains("Foundry Tier 0:")
+        .assert_contains("[locked]");
+}
