@@ -32,7 +32,7 @@ pub(super) fn status(world: &mut World, actor: Entity) -> Result<(), String> {
             &armor,
         ));
         text.push_str(&format!(
-            "\nRewards: {} XP, {} credits, {} quest points.\n{}",
+            "\n{{MRewards{{x: {{W{}{{x XP, {{W{}{{x credits, {{W{}{{x quest points.\n{}",
             next.xp, next.credits, next.quest_points, next.unlock_summary
         ));
     } else {
@@ -48,12 +48,12 @@ pub(super) fn status(world: &mut World, actor: Entity) -> Result<(), String> {
             &armor,
         ));
         text.push_str(&format!(
-            "\nRewards: {} XP, {} credits.",
+            "\n{{MRewards{{x: {{W{}{{x XP, {{W{}{{x credits.",
             foundry.contract.xp, foundry.contract.credits
         ));
     }
     text.push_str(
-        "\nVisit the HUB Milestone Console in Foundry Concourse and run deliver when ready.",
+        "\nVisit the {{yHUB Milestone Console{{x in {{bFoundry Concourse{{x and run deliver when ready.",
     );
     if (tier as usize) < foundry.tiers.len() {
         text.push_str(&super::quest::location_block(
@@ -208,7 +208,7 @@ fn complete_tier(
     super::persist_delivery(world, actor, &character, &soul, &pack, &removed)?;
     super::apply_delivery(world, actor, character, soul, removed);
     let mut text = format!(
-        "Milestone complete: {}. You gain {} XP and {} credits.\n{}",
+        "{{MMilestone complete{{x: {{W{}{{x. You gain {{W{}{{x XP and {{W{}{{x credits.\n{}",
         next.name, next.xp, next.credits, next.unlock_summary
     );
     let advanced = tier + 1;
@@ -217,11 +217,11 @@ fn complete_tier(
             text.push_str("\nForeman Rigs nods as the console chimes.");
         }
         text.push_str(&format!(
-            "\nNext stage: {}. Use quests or talk to rigs for goals and locations.",
+            "\n{{WNext stage{{x: {}. Use quests or talk to rigs for goals and locations.",
             super::quest::stage_label(&foundry.tiers[advanced as usize])
         ));
     } else {
-        text.push_str("\nQuest complete: Master of the Southfield Foundry!");
+        text.push_str("\n{{MQuest complete{{x: Master of the Southfield Foundry!");
     }
     say(world, actor, text)
 }
@@ -258,7 +258,7 @@ fn complete_contract(
         world,
         actor,
         format!(
-            "You deliver {}. You gain {} XP and {} credits.",
+            "You deliver {{W{}{{x. You gain {{W{}{{x XP and {{W{}{{x credits.",
             foundry.contract.name, foundry.contract.xp, foundry.contract.credits
         ),
     )

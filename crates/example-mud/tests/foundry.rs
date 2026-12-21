@@ -74,6 +74,10 @@ fn deliver_here(mud: &mut Mud, s: Session, needle: &str) {
     mud.send(s, "deliver").assert_contains(needle);
 }
 
+fn deliver_tier(mud: &mut Mud, s: Session, name: &str) {
+    deliver_here(mud, s, &format!("{{MMilestone complete{{x: {{W{name}{{x"));
+}
+
 #[test]
 fn foundry_walks_west_from_southfield() {
     let mut mud = Mud::with_savage_soul();
@@ -236,7 +240,7 @@ fn deliver_foundry_milestones_and_contract() {
             ("iron-plate", "iron plate", 4),
         ],
     );
-    deliver_here(&mut mud, s, "Milestone complete: Powered Bench");
+    deliver_tier(&mut mud, s, "Powered Bench");
     mud.send(s, "workshop").assert_contains("Foundry Tier 1");
     let after1 = mud.saved_character("Master");
     assert_eq!(
@@ -280,7 +284,7 @@ fn deliver_foundry_milestones_and_contract() {
             ("circuit-board", "circuit board", 3),
         ],
     );
-    deliver_here(&mut mud, s, "Milestone complete: Automated Assembly");
+    deliver_tier(&mut mud, s, "Automated Assembly");
     s = stash(
         &mut mud,
         s,
@@ -293,7 +297,7 @@ fn deliver_foundry_milestones_and_contract() {
             ("flux-crystal", "flux crystal", 2),
         ],
     );
-    deliver_here(&mut mud, s, "Milestone complete: Heavy Fabrication");
+    deliver_tier(&mut mud, s, "Heavy Fabrication");
     let done = mud.saved_character("Master");
     assert_eq!(done.game_state["foundry"]["tier"], 3);
     assert_eq!(done.game_state["quest_points"], 20);
@@ -634,7 +638,7 @@ fn foundry_rigs_talk_and_quests_persist() {
         .assert_contains("Stage 1 of 3: Powered Bench")
         .assert_contains("[0/4]")
         .assert_contains("Locations:")
-        .assert_contains("Rewards:");
+        .assert_contains("{MRewards{x:");
     mud.send(s, "look").assert_excludes("could use some help");
     let _ = mud.send(s, "quit");
     mud.disconnect(s);
@@ -778,7 +782,7 @@ fn ask_rigs_mid_stage_strips_summary_color() {
         .assert_excludes("{W")
         .assert_excludes("{b");
     mud.send(s, "read work slip").assert_contains(
-        "{WGather yard salvage, craft Powered Bench parts, and deliver them{x at the {bHUB console{x.",
+        "{WGather yard salvage, craft Powered Bench parts, and deliver them{x at the HUB console.",
     );
 }
 
@@ -949,7 +953,7 @@ fn progressed_tier_one_without_accept_shows_stage_two() {
 const RIGS_GREET: &str = "could use some help";
 const RIGS_NOD: &str = "Foreman Rigs nods as the console chimes.";
 const NEXT_STAGE: &str =
-    "Next stage: Stage 2 of 3: Automated Assembly. Use quests or talk to rigs for goals and locations.";
+    "{WNext stage{x: Stage 2 of 3: Automated Assembly. Use quests or talk to rigs for goals and locations.";
 
 fn stage_one_pack() -> [(&'static str, &'static str, usize); 3] {
     [
@@ -972,7 +976,7 @@ fn deliver_omits_rigs_nod_when_foreman_is_down() {
         .assert_contains("Foundry Concourse");
     mud.edit_soul("Foreman Rigs", |soul| soul.stunned = true);
     mud.send(s, "deliver")
-        .assert_contains("Milestone complete: Powered Bench")
+        .assert_contains("{MMilestone complete{x: {WPowered Bench{x")
         .assert_contains(NEXT_STAGE)
         .assert_excludes(RIGS_NOD);
 }

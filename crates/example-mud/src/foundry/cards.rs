@@ -61,7 +61,7 @@ pub(super) fn stage_card(
     }
     text.push_str(&location_block(&stage.locations));
     text.push_str(&format!(
-        "\n\nRewards: {{W{}{{x XP, {{W{}{{x credits, {{W{}{{x quest points.\n{}\n\nTurn in at the {{yHUB Milestone Console{{x in {{bFoundry Concourse{{x, then deliver.",
+        "\n\n{{MRewards{{x: {{W{}{{x XP, {{W{}{{x credits, {{W{}{{x quest points.\n{}\n\nTurn in at the {{yHUB Milestone Console{{x in {{bFoundry Concourse{{x, then deliver.",
         stage.xp, stage.credits, stage.quest_points, stage.unlock_summary
     ));
     Ok(text)
@@ -89,7 +89,7 @@ pub(super) fn contract_card(
     }
     text.push_str(&location_block(&foundry.contract.locations));
     text.push_str(&format!(
-        "\nRewards: {} XP, {} credits.\nTurn in at the HUB Milestone Console in Foundry Concourse, then deliver.",
+        "\n\n{{MRewards{{x: {{W{}{{x XP, {{W{}{{x credits.\n\nTurn in at the {{yHUB Milestone Console{{x in {{bFoundry Concourse{{x, then deliver.",
         foundry.contract.xp, foundry.contract.credits
     ));
     Ok(text)
