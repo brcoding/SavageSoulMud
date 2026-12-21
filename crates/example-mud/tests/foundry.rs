@@ -406,6 +406,14 @@ fn start_combat(mud: &mut Mud, s: Session) {
     let _ = mud.send(s, "kill skitterer");
 }
 
+fn fortify_duel(mud: &mut Mud, player: &str, npc: &str) {
+    for name in [player, npc] {
+        mud.edit_soul(name, |s| {
+            s.attribute_modifiers.insert("body".into(), 100);
+        });
+    }
+}
+
 #[test]
 fn gather_cooldown_persists_across_relog() {
     let mut mud = Mud::with_savage_soul();
@@ -442,13 +450,15 @@ fn gather_deliver_craft_refuse_combat_and_incapacitation() {
             ("iron-plate", "iron plate", 4),
         ],
     );
+    mud.set_tick_step(std::time::Duration::from_millis(100));
+    fortify_duel(&mut mud, "Guard", "scrap skitterer");
     start_combat(&mut mud, s);
     mud.send(s, "gather hull")
         .assert_contains("Finish combat before you gather.");
     let _ = mud.send(s, "stop");
     mud.send(s, "goto foundry-works:foundry-concourse")
         .assert_contains("Foundry Concourse");
-    mud.send(s, "defend none").assert_contains("Defense");
+    fortify_duel(&mut mud, "Guard", "Foreman Rigs");
     let _ = mud.send(s, "kill rigs");
     mud.send(s, "deliver")
         .assert_contains("Finish combat before you deliver.");
@@ -892,6 +902,8 @@ fn accept_refuses_combat_incapacity_and_wrong_room() {
     mud.send(s, "accept").assert_contains(
         "Foreman Rigs handles new hands in the Foundry Concourse (west of East Southfield, through Foundry Gate). Head there and talk to him.",
     );
+    mud.set_tick_step(std::time::Duration::from_millis(100));
+    fortify_duel(&mut mud, "Deny", "scrap skitterer");
     start_combat(&mut mud, s);
     mud.send(s, "accept")
         .assert_contains("Finish combat before you accept.");

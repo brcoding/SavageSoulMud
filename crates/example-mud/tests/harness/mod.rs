@@ -557,19 +557,21 @@ impl Mud {
         }
     }
 
-    /// Mutate live Savage Soul data for a named player or creature.
+    /// Mutate live Savage Soul data for every named player or creature.
     pub fn edit_soul(
         &mut self,
         name: &str,
-        edit: impl FnOnce(&mut example_mud::savage_rules::SoulData),
+        mut edit: impl FnMut(&mut example_mud::savage_rules::SoulData),
     ) {
         let mut q = self
             .app
             .world_mut()
             .query::<(&GrimName, &mut example_mud::savage_rules::SoulData)>();
         let world = self.app.world_mut();
-        if let Some((_, mut soul)) = q.iter_mut(world).find(|(n, _)| n.0 == name) {
-            edit(&mut soul);
+        for (n, mut soul) in q.iter_mut(world) {
+            if n.0 == name {
+                edit(&mut soul);
+            }
         }
     }
 
