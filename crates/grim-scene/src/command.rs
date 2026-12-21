@@ -20,6 +20,7 @@ use crate::wizlist::format_wizlist;
 mod queue;
 pub(crate) use queue::process_command_queue;
 mod answers;
+pub(crate) use answers::handle_engine_info_commands;
 use answers::{answer_character_equipment, answer_session_sockets};
 
 /// `equipment` stays a dummy (no worn-items system yet). Factored out of
@@ -128,7 +129,7 @@ fn answer_commands(
 /// Answer `who` from the online (non-linkdead) player list plus the snapshot-derived AFK set.
 /// Factored out of [`handle_ingame`] to hold that dispatcher under the line
 /// budget (same reason as [`answer_equipment`]).
-fn answer_who(
+pub(super) fn answer_who(
     conn: Entity,
     player_chars: &PlayerChars,
     linkdead: &Query<&Linkdead>,

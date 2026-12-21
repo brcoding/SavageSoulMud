@@ -309,6 +309,46 @@ impl Mud {
         self.collect_new(session.conn)
     }
 
+    /// Queue a line without advancing the world.
+    pub fn enqueue(&mut self, session: Session, line: &str) {
+        self.app.world_mut().write_message(ConnectionInput {
+            connection: session.conn,
+            text: line.to_string(),
+        });
+    }
+
+    /// Move a carried item to the player's room without a command.
+    pub fn drop_carried(&mut self, player: &str, item: &str) {
+        let carrier = {
+            let mut q = self.app.world_mut().query::<(Entity, &GrimName)>();
+            q.iter(self.app.world())
+                .find(|(_, n)| n.0 == player)
+                .map(|(e, _)| e)
+                .expect("player")
+        };
+        let room = self
+            .app
+            .world()
+            .get::<InRoom>(carrier)
+            .expect("player room")
+            .room;
+        let held = {
+            let mut q = self
+                .app
+                .world_mut()
+                .query::<(Entity, &GrimName, &grim::CarriedBy)>();
+            q.iter(self.app.world())
+                .find(|(_, n, held)| n.0.eq_ignore_ascii_case(item) && held.carrier == carrier)
+                .map(|(e, _, _)| e)
+                .expect("carried item")
+        };
+        self.app
+            .world_mut()
+            .entity_mut(held)
+            .remove::<grim::CarriedBy>()
+            .insert(InRoom { room });
+    }
+
     /// Advance the world and return any output this session received passively
     /// (e.g. another player's speech), without sending anything.
     pub fn recv(&mut self, session: Session) -> Output {

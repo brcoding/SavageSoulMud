@@ -1037,13 +1037,18 @@
   },
   {
     "id": "soulboy",
-    "title": "Soulboy search and auto-walk",
+    "title": "Soulboy personal hub and navigation",
     "category": "Interface",
     "aliases": [
       "autowalk",
       "navigation",
       "soulboy find",
-      "soulboy walk"
+      "soulboy walk",
+      "soulboy stats",
+      "soulboy quests",
+      "soulboy help",
+      "data pad",
+      "pad"
     ],
     "file": "soulboy.md",
     "wizard": false

@@ -48,7 +48,7 @@ fn key() -> StoredObject {
     }
 }
 fn soulboy() -> StoredObject {
-    StoredObject{ condition: None,name:"Soulboy".into(),description:vec!["A personal data pad that displays your character status. Use activate soulboy to view your Savage Soul record and quests.".into()],keywords:vec!["soulboy".into(),"data pad".into(),"pad".into()],room_description:"A Soulboy lies here.".into()}
+    StoredObject{ condition: None,name:"Soulboy".into(),description:vec!["A wrist-mounted personal data pad for character stats, quests, world maps, and navigation. Use 'soulboy' to open your hub or 'soulboy help' for commands.".into()],keywords:vec!["soulboy".into(),"data pad".into(),"pad".into()],room_description:"A Soulboy lies here.".into()}
 }
 
 fn save(
@@ -232,37 +232,7 @@ pub(crate) fn activate(world: &mut World, actor: Entity, arg: &str) -> Result<()
     if !trimmed.eq_ignore_ascii_case("soulboy") {
         return Err("Use activate soulboy.".into());
     }
-    if !crate::shop::held(world, actor)
-        .iter()
-        .any(|(_, o)| o.name.eq_ignore_ascii_case("soulboy"))
-    {
-        return Err("You need a Soulboy. Visit Nurse Sue in the medical center hub.".into());
-    }
-    let character = world.get::<Character>(actor).unwrap();
-    let quests = character
-        .game_state
-        .get("quests")
-        .map(|v| v.to_string())
-        .unwrap_or_else(|| "none".into());
-    let points = character
-        .game_state
-        .get("quest_points")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(0);
-    let mut text = format!("Soulboy\nQuests: {quests}\nQuest points: {points}\nUse score, train, pecs and help for your character record.\nNavigation: soulboy find <place>, soulboy walk <place>, soulboy stop.");
-    if let Some(note) = crate::foundry::quest_note(world, actor) {
-        text.push('\n');
-        text.push_str(&note);
-    }
-    reply(world, actor, text);
-    world.write_message(grim::events::EngineCommand {
-        client: actor,
-        command: grim::events::Command::SavageSoul {
-            verb: "score".into(),
-            arg: String::new(),
-        },
-    });
-    Ok(())
+    crate::soulboy::command(world, actor, "")
 }
 
 pub(crate) fn tick(world: &mut World) {
@@ -336,7 +306,7 @@ pub(crate) fn tick(world: &mut World) {
             continue;
         };
         match save(world,actor,character,soul,&[],&[soulboy()]) {
-            Ok(())=>reply(world,actor,"Nurse Sue says, 'You shouldn't be running around without a Soulboy. I have one for you here.'\nSue gives you a Soulboy. Use activate soulboy."),
+            Ok(())=>reply(world,actor,"Nurse Sue says, 'You shouldn't be running around without a Soulboy. I have one for you here.'\nSue gives you a Soulboy. Use 'soulboy' to open your hub or 'help soulboy' for commands."),
             Err(error)=>reply(world,actor,error),
         }
     }

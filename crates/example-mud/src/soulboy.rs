@@ -5,6 +5,7 @@ use grim::events::{Command, EngineCommand, InfoMessage};
 use grim::{CarriedBy, InRoom, Object};
 
 mod autowalk;
+mod hub;
 mod pace;
 mod routing;
 mod search;
@@ -44,7 +45,7 @@ pub(crate) fn emit(world: &mut World, actor: Entity, command: Command) {
     });
 }
 
-fn need_soulboy(world: &mut World, actor: Entity) -> Result<(), String> {
+pub(super) fn need_soulboy(world: &mut World, actor: Entity) -> Result<(), String> {
     if has_soulboy(world, actor) {
         Ok(())
     } else {
@@ -138,17 +139,29 @@ fn show_find(world: &mut World, actor: Entity, query: &str) -> Result<(), String
     }
 }
 
-/// Bare `soulboy` shows status. Other verbs search, walk, or stop.
+pub(super) fn walk_progress(world: &World, actor: Entity) -> Option<(String, usize)> {
+    let walk = world.get_resource::<AutoWalks>()?.walks.get(&actor)?;
+    Some((
+        walk.destination_name.clone(),
+        walk.steps.len() + usize::from(walk.awaiting.is_some()),
+    ))
+}
+
+/// Bare `soulboy` shows the hub. Other verbs open modules, search, walk, or stop.
 pub(crate) fn command(world: &mut World, actor: Entity, arg: &str) -> Result<(), String> {
     let arg = arg.trim();
     if arg.is_empty() {
-        return crate::royal_oak::activate(world, actor, "soulboy");
+        return hub::status(world, actor);
     }
     let (verb, rest) = arg
         .split_once(char::is_whitespace)
         .map(|(v, r)| (v, r.trim()))
         .unwrap_or((arg, ""));
-    match verb.to_ascii_lowercase().as_str() {
+    let verb_lower = verb.to_ascii_lowercase();
+    if let Some(res) = hub::dispatch(world, actor, &verb_lower, rest) {
+        return res;
+    }
+    match verb_lower.as_str() {
         "find" | "search" | "route" | "where" => {
             if rest.is_empty() {
                 Err("Use soulboy find <place>.".into())
