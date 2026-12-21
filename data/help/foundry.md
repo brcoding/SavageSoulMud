@@ -16,6 +16,7 @@ The loop is gather, craft, reduce, workshop, then deliver.
   accept              Start Rebuild the Southfield Foundry beside Foreman Rigs.
   read work slip      Read the battered work slip for live goals and yard directions.
   quests              Show step-by-step goals, progress, and room directions.
+  help <item>         Look up any tool, station, or ingredient (for example, help power cell).
 
 Talk to Foreman Rigs in Foundry Concourse to start. He hands you a battered work slip with directions to the yards, workstations, and HUB console. Quartermaster Wren in the Supply Crib sells starter tools and buys surplus plates, coils, frames, and control units.
 

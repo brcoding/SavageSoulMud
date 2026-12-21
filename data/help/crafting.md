@@ -8,6 +8,7 @@ reductions              List recovered dismantling and butchery recipes.
 reductions <name>       Show a reduction and its requirements.
 reduce <carried item>   Recover the listed products from that exact item.
 resources               Count catalogued supplies in your inventory.
+help <item>             Show where to gather, buy, or craft any tool, station, or ingredient.
 
 Tools must be carried or present in your room. Multiple listed tools are all required. Tools are retained. Ingredients must be carried. Missing materials or tools leave everything unchanged. Remove worn armor or unwield equipment before reducing it. Crafting and reduction require you to be conscious and out of combat.
 

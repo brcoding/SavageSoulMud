@@ -13,7 +13,7 @@ mod terrain;
 
 pub(crate) use autowalk::{cancel, start as start_walk, AutoWalks};
 pub(crate) use pace::{revoke_cancel_input, tick};
-pub(crate) use routing::route_map;
+pub(crate) use routing::{concealed_rooms, route_map};
 pub(crate) use search::{search, SearchOutcome};
 pub use terrain::RoomTerrain;
 

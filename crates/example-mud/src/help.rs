@@ -1,8 +1,11 @@
 //! Editable, immediately reloaded player documentation.
+use bevy::ecs::message::MessageCursor;
 use bevy::prelude::*;
 use grim::events::{Command, EngineCommand, InfoMessage};
 use serde::Deserialize;
 use std::path::{Component, Path, PathBuf};
+
+mod crafting;
 
 #[derive(Resource)]
 pub struct HelpDir(pub PathBuf);
@@ -149,22 +152,154 @@ fn render(dir: &Path, query: &str, wizard: bool) -> Result<String, String> {
     }
 }
 
-fn answer_help(
-    mut requests: MessageReader<EngineCommand>,
-    players: Query<&grim::Character, With<grim::Player>>,
-    dir: Res<HelpDir>,
-    mut replies: MessageWriter<InfoMessage>,
-) {
-    for request in requests.read() {
-        let Command::Help { topic } = &request.command else {
+fn visible_topics(dir: &Path, wizard: bool) -> Result<Vec<Topic>, String> {
+    let root = dir
+        .canonicalize()
+        .map_err(|_| "Help is temporarily unavailable.")?;
+    let index = read_file(&root, "index.json")?;
+    let mut topics: Vec<Topic> = serde_json::from_str(&index).map_err(|error| {
+        warn!("Help index: {error}");
+        "Help index needs repair.".to_string()
+    })?;
+    topics.retain(|t| !t.wizard || wizard);
+    topics.sort_by(|a, b| (&a.category, &a.id).cmp(&(&b.category, &b.id)));
+    Ok(topics)
+}
+
+fn static_page(dir: &Path, topic: &Topic) -> Result<String, String> {
+    let root = dir
+        .canonicalize()
+        .map_err(|_| "Help is temporarily unavailable.")?;
+    Ok(format!(
+        "{}\n\n{}\n",
+        topic.title,
+        read_file(&root, &topic.file)?
+    ))
+}
+
+fn merge_search(static_text: String, mut items: Vec<String>) -> String {
+    let extra = items.len().saturating_sub(15);
+    items.truncate(15);
+    if extra > 0 {
+        items.push(format!("  ...and {extra} more."));
+    }
+    if items.is_empty() {
+        return static_text;
+    }
+    if static_text.starts_with("No matching help topics") {
+        return format!(
+            "Matching help topics:\n{}\nUse help <topic> to read one.",
+            items.join("\n")
+        );
+    }
+    if let Some(body) = static_text.strip_suffix("\nUse help <topic> to read one.") {
+        return format!(
+            "{body}\n{}\nUse help <topic> to read one.",
+            items.join("\n")
+        );
+    }
+    static_text
+}
+
+fn choose(labels: &[String]) -> String {
+    let shown = labels
+        .iter()
+        .take(12)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("Choose a more specific topic: {shown}")
+}
+
+fn resolve_help(world: &mut World, dir: &Path, query: &str, wizard: bool, actor: Entity) -> String {
+    let trimmed = query.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.is_empty() || matches!(lower.as_str(), "topics" | "commands" | "search") {
+        return render(dir, query, wizard).unwrap_or_else(|error| error);
+    }
+    if let Some(words) = lower.strip_prefix("search ") {
+        let words: Vec<_> = words.split_whitespace().collect();
+        if words.is_empty() {
+            return "Use: help search <words>".into();
+        }
+        let static_text = render(dir, query, wizard).unwrap_or_else(|error| error);
+        let items = crafting::build(world, actor, wizard)
+            .map(|index| crafting::search_items(&index, &words))
+            .unwrap_or_default();
+        return merge_search(static_text, items);
+    }
+    let topics = match visible_topics(dir, wizard) {
+        Ok(topics) => topics,
+        Err(error) => return error,
+    };
+    if let Some(topic) = topics
+        .iter()
+        .find(|t| t.names().any(|n| n.eq_ignore_ascii_case(&lower)))
+    {
+        return static_page(dir, topic).unwrap_or_else(|error| error);
+    }
+    let index = match crafting::build(world, actor, wizard) {
+        Ok(index) => index,
+        Err(error) => return error,
+    };
+    match crafting::lookup(&index, trimmed) {
+        crafting::Lookup::Single(card) => return card,
+        crafting::Lookup::Ambiguous(mut names) => {
+            names.sort();
+            names.dedup();
+            return choose(&names);
+        }
+        crafting::Lookup::None => {}
+    }
+    let mut labels: Vec<String> = topics
+        .iter()
+        .filter(|t| {
+            t.names()
+                .any(|n| n.to_ascii_lowercase().starts_with(&lower))
+        })
+        .map(|t| t.id.clone())
+        .collect();
+    let craft = crafting::prefix_hits(&index, trimmed);
+    labels.extend(craft.iter().map(|(_, name)| name.clone()));
+    labels.sort();
+    labels.dedup();
+    match labels.as_slice() {
+        [] => "No such help topic. Type help to browse, or help search <words>.".into(),
+        [one] => {
+            if let Some(topic) = topics.iter().find(|t| t.id == *one) {
+                static_page(dir, topic).unwrap_or_else(|error| error)
+            } else if let Some((id, _)) = craft.iter().find(|(_, name)| name == one) {
+                crafting::card_named(&index, id).unwrap_or_else(|| {
+                    "No such help topic. Type help to browse, or help search <words>.".into()
+                })
+            } else {
+                "No such help topic. Type help to browse, or help search <words>.".into()
+            }
+        }
+        many => choose(many),
+    }
+}
+
+fn answer_help(world: &mut World, mut cursor: Local<MessageCursor<EngineCommand>>) {
+    let requests: Vec<_> = cursor
+        .read(world.resource::<Messages<EngineCommand>>())
+        .filter_map(|request| match &request.command {
+            Command::Help { topic } => Some((request.client, topic.clone())),
+            _ => None,
+        })
+        .collect();
+    for (client, topic) in requests {
+        if world.get::<grim::Player>(client).is_none() {
+            continue;
+        }
+        let Some(character) = world.get::<grim::Character>(client) else {
             continue;
         };
-        let Ok(character) = players.get(request.client) else {
-            continue;
-        };
-        let text = render(&dir.0, topic, character.is_admin()).unwrap_or_else(|error| error);
-        replies.write(InfoMessage {
-            target: request.client,
+        let wizard = character.is_admin();
+        let dir = world.resource::<HelpDir>().0.clone();
+        let text = resolve_help(world, &dir, &topic, wizard, client);
+        world.write_message(InfoMessage {
+            target: client,
             text,
         });
     }

@@ -23,7 +23,7 @@ pub(crate) struct NodeCooldowns(pub HashMap<(GrimId, Entity, String), f64>);
 pub(crate) struct FoundryVisits(HashMap<Entity, Entity>);
 
 #[derive(Deserialize, Clone)]
-pub(super) struct Catalog {
+pub(crate) struct Catalog {
     pub passive_bonus_tool: String,
     pub nodes: BTreeMap<String, Node>,
     pub tiers: Vec<Tier>,
@@ -32,7 +32,7 @@ pub(super) struct Catalog {
     pub quest: quest::QuestMeta,
 }
 #[derive(Deserialize, Clone)]
-pub(super) struct Node {
+pub(crate) struct Node {
     pub name: String,
     pub item: String,
     pub base_yield: usize,
@@ -50,7 +50,7 @@ pub(super) struct Node {
     pub bonus_text: String,
 }
 #[derive(Deserialize, Clone)]
-pub(super) struct ToolBonus {
+pub(crate) struct ToolBonus {
     pub tool: String,
     pub bonus: usize,
 }
@@ -84,7 +84,7 @@ pub(super) struct Contract {
     pub locations: Vec<quest::StageLocation>,
 }
 
-pub(super) fn load(world: &World) -> Result<Catalog, String> {
+pub(crate) fn load(world: &World) -> Result<Catalog, String> {
     let path = world
         .get_resource::<crate::seed::AreaBlueprintDir>()
         .map(|d| {

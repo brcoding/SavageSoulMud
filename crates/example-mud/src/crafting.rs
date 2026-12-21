@@ -13,9 +13,9 @@ pub(crate) struct Catalog {
     #[serde(default)]
     pub items: BTreeMap<String, StoredObject>,
     #[serde(default)]
-    recipes: Vec<Recipe>,
+    pub(crate) recipes: Vec<Recipe>,
     #[serde(default)]
-    reductions: Vec<Recipe>,
+    pub(crate) reductions: Vec<Recipe>,
     #[serde(default)]
     pub meals: BTreeMap<String, Meal>,
 }
@@ -27,21 +27,21 @@ pub(crate) struct Meal {
     pub diet: String,
 }
 #[derive(Deserialize)]
-struct Recipe {
-    id: String,
-    name: String,
+pub(crate) struct Recipe {
+    pub(crate) id: String,
+    pub(crate) name: String,
     #[serde(default)]
-    aliases: Vec<String>,
+    pub(crate) aliases: Vec<String>,
     #[serde(default)]
-    ingredients: BTreeMap<String, usize>,
+    pub(crate) ingredients: BTreeMap<String, usize>,
     #[serde(default)]
-    tools: Vec<String>,
+    pub(crate) tools: Vec<String>,
     #[serde(default)]
-    products: BTreeMap<String, usize>,
+    pub(crate) products: BTreeMap<String, usize>,
     #[serde(default)]
-    unavailable: Option<String>,
+    pub(crate) unavailable: Option<String>,
     #[serde(default)]
-    tier: u32,
+    pub(crate) tier: u32,
 }
 pub(crate) fn load(world: &World) -> Result<Catalog, String> {
     let path = world
