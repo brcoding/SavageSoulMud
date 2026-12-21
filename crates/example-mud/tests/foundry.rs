@@ -626,6 +626,7 @@ fn foundry_rigs_talk_and_quests_persist() {
         .assert_contains("Powered Bench")
         .assert_contains("Supply Crib")
         .assert_excludes("Locations:")
+        .assert_excludes("{MRewards{x:")
         .assert_excludes("Rewards:");
     assert_eq!(
         mud.saved_character("Guide").game_state["foundry"]["quest_accepted"],
@@ -685,6 +686,7 @@ fn accept_keeps_live_xp_and_quest_flag_after_move_or_quit() {
         .assert_contains("Foreman Rigs nods and hands you a battered work slip.")
         .assert_contains("Foreman Rigs says")
         .assert_excludes("Locations:")
+        .assert_excludes("{MRewards{x:")
         .assert_excludes("Rewards:");
     mud.send(s, "inventory")
         .assert_contains("battered work slip");
@@ -754,6 +756,7 @@ fn ask_rigs_and_accept_in_concourse() {
         .assert_contains("Powered Bench")
         .assert_contains("Supply Crib")
         .assert_excludes("Locations:")
+        .assert_excludes("{MRewards{x:")
         .assert_excludes("Rewards:");
     mud.send(s, "ask rigs")
         .assert_contains("Foreman Rigs says")
@@ -864,7 +867,11 @@ fn deliver_advances_quests_and_completes_foundry() {
             ("flux-crystal", "flux crystal", 2),
         ],
     );
-    deliver_here(&mut mud, s, "Master of the Southfield Foundry");
+    let _ = mud.send(s, "goto foundry-works:foundry-concourse");
+    mud.send(s, "deliver")
+        .assert_contains("{MQuest complete{x:")
+        .assert_contains("Master of the Southfield Foundry")
+        .assert_excludes("{{MQuest complete");
     mud.send(s, "quests")
         .assert_contains("Master of the Southfield Foundry")
         .assert_contains("Repeatable Contract: Foundry Supply Shipment")
@@ -1047,6 +1054,7 @@ fn say_and_tell_reach_foreman_rigs() {
         .assert_contains("Foreman Rigs says")
         .assert_contains("Good. Start by getting the Powered Bench back online")
         .assert_excludes("Locations:")
+        .assert_excludes("{MRewards{x:")
         .assert_excludes("Rewards:");
     let text = spoken.text();
     let pos_say = text.find("You say").expect("say echo");

@@ -50,7 +50,16 @@ pub fn guard_revoked_move(mut walk: On<AttemptWalk>, mut walks: ResMut<AutoWalks
 
 pub fn walk_progress(world: &World, actor: Entity) -> Option<(String, usize)> {
     let walk = world.get_resource::<AutoWalks>()?.walks.get(&actor)?;
-    Some((walk.destination_name.clone(), walk.steps.len()))
+    let arrived_pending = walk
+        .awaiting
+        .as_ref()
+        .is_some_and(|p| world.get::<InRoom>(actor).map(|r| r.room) == Some(p.expected_to));
+    Some((
+        walk.destination_name.clone(),
+        walk.steps
+            .len()
+            .saturating_sub(usize::from(arrived_pending)),
+    ))
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SelfCmd {
@@ -454,5 +463,41 @@ mod tests {
         assert!(walk.awaiting.is_none());
         assert_eq!(walk.destination, dest);
         assert!(walk.paused);
+    }
+
+    #[test]
+    fn walk_progress_drops_arrived_pending_step() {
+        let mut world = World::new();
+        let actor = world.spawn_empty().id();
+        let from = world.spawn_empty().id();
+        let to = world.spawn_empty().id();
+        let dest = world.spawn_empty().id();
+        world.entity_mut(actor).insert(InRoom { room: from });
+        let mut walks = AutoWalks::default();
+        walks.walks.insert(
+            actor,
+            AutoWalk {
+                destination: dest,
+                destination_name: "Dest".into(),
+                steps: VecDeque::from([(Cardinal::North, to), (Cardinal::East, dest)]),
+                next_step_at: 0.0,
+                awaiting: Some(PendingStep {
+                    from,
+                    dir: Cardinal::North,
+                    expected_to: to,
+                    opened_door: false,
+                    ticks: 0,
+                }),
+                self_commands: Vec::new(),
+                armed: true,
+                in_flight_move: Some((from, Cardinal::North)),
+                paused: false,
+                pause_ticks: 0,
+            },
+        );
+        world.insert_resource(walks);
+        assert_eq!(walk_progress(&world, actor), Some(("Dest".into(), 2)));
+        world.entity_mut(actor).insert(InRoom { room: to });
+        assert_eq!(walk_progress(&world, actor), Some(("Dest".into(), 1)));
     }
 }

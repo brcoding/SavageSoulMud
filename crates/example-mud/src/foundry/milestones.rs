@@ -227,7 +227,7 @@ fn complete_tier(
             super::quest::stage_label(&foundry.tiers[advanced as usize])
         ));
     } else {
-        text.push_str("\n{{MQuest complete{{x: Master of the Southfield Foundry!");
+        text.push_str("\n{MQuest complete{x: Master of the Southfield Foundry!");
     }
     say(world, actor, text)
 }

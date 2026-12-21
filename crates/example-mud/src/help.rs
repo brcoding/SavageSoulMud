@@ -6,6 +6,8 @@ use serde::Deserialize;
 use std::path::{Component, Path, PathBuf};
 
 mod crafting;
+mod prefix;
+use prefix::{choice_labels, collect_prefix_hits, disambiguated, render_prefix_hit, tagged_help};
 
 #[derive(Resource)]
 pub struct HelpDir(pub PathBuf);
@@ -232,51 +234,39 @@ fn resolve_help(world: &mut World, dir: &Path, query: &str, wizard: bool, actor:
         Ok(topics) => topics,
         Err(error) => return error,
     };
+    if let Some((label, tag)) = disambiguated(trimmed) {
+        if let Some(page) = tagged_help(world, dir, &topics, label, tag, wizard, actor) {
+            return page;
+        }
+    }
     if let Some(topic) = topics
         .iter()
         .find(|t| t.names().any(|n| n.eq_ignore_ascii_case(&lower)))
     {
         return static_page(dir, topic).unwrap_or_else(|error| error);
     }
-    let index = match crafting::build(world, actor, wizard) {
-        Ok(index) => index,
-        Err(error) => return error,
+    let (index, craft_error) = match crafting::build(world, actor, wizard) {
+        Ok(index) => (Some(index), None),
+        Err(error) => (None, Some(error)),
     };
-    match crafting::lookup(&index, trimmed) {
-        crafting::Lookup::Single(card) => return card,
-        crafting::Lookup::Ambiguous(mut names) => {
-            names.sort();
-            names.dedup();
-            return choose(&names);
-        }
-        crafting::Lookup::None => {}
-    }
-    let mut labels: Vec<String> = topics
-        .iter()
-        .filter(|t| {
-            t.names()
-                .any(|n| n.to_ascii_lowercase().starts_with(&lower))
-        })
-        .map(|t| t.id.clone())
-        .collect();
-    let craft = crafting::prefix_hits(&index, trimmed);
-    labels.extend(craft.iter().map(|(_, name)| name.clone()));
-    labels.sort();
-    labels.dedup();
-    match labels.as_slice() {
-        [] => "No such help topic. Type help to browse, or help search <words>.".into(),
-        [one] => {
-            if let Some(topic) = topics.iter().find(|t| t.id == *one) {
-                static_page(dir, topic).unwrap_or_else(|error| error)
-            } else if let Some((id, _)) = craft.iter().find(|(_, name)| name == one) {
-                crafting::card_named(&index, id).unwrap_or_else(|| {
-                    "No such help topic. Type help to browse, or help search <words>.".into()
-                })
-            } else {
-                "No such help topic. Type help to browse, or help search <words>.".into()
+    if let Some(index) = index.as_ref() {
+        match crafting::lookup(index, trimmed) {
+            crafting::Lookup::Single(card) => return card,
+            crafting::Lookup::Ambiguous(mut names) => {
+                names.sort();
+                names.dedup();
+                return choose(&names);
             }
+            crafting::Lookup::None => {}
         }
-        many => choose(many),
+    }
+    let hits = collect_prefix_hits(&topics, index.as_ref(), trimmed, &lower);
+    match hits.as_slice() {
+        [] => craft_error.unwrap_or_else(|| {
+            "No such help topic. Type help to browse, or help search <words>.".into()
+        }),
+        [one] => render_prefix_hit(dir, &topics, index.as_ref(), one),
+        many => choose(&choice_labels(many)),
     }
 }
 
@@ -334,6 +324,65 @@ mod tests {
             .unwrap()
             .contains("Restart live"));
         assert!(render(&dir, "bad", false).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    fn write_drink_help(dir: &Path) {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(
+            dir.join("index.json"),
+            r#"[{"id":"drink","title":"Drinking","category":"Items","file":"drink.md"}]"#,
+        )
+        .unwrap();
+        std::fs::write(dir.join("drink.md"), "Drink water.").unwrap();
+    }
+
+    #[test]
+    fn prefix_help_survives_crafting_catalog_failure() {
+        let dir = std::env::temp_dir().join(format!("grim-help-craft-fail-{}", std::process::id()));
+        write_drink_help(&dir);
+        let missing =
+            std::env::temp_dir().join(format!("grim-help-no-craft-{}", std::process::id()));
+        std::fs::create_dir_all(missing.join("areas")).unwrap();
+        let mut world = World::new();
+        world.insert_resource(crate::seed::AreaBlueprintDir(missing.join("areas")));
+        let actor = world.spawn_empty().id();
+        let drink = resolve_help(&mut world, &dir, "dri", false, actor);
+        assert!(drink.contains("Drink water."), "{drink}");
+        let unknown = resolve_help(&mut world, &dir, "zzz", false, actor);
+        assert_eq!(unknown, "Crafting recipes are unavailable.");
+        std::fs::remove_dir_all(dir).unwrap();
+        std::fs::remove_dir_all(missing).unwrap();
+    }
+
+    #[test]
+    fn prefix_choice_keeps_colliding_labels() {
+        let dir = std::env::temp_dir().join(format!("grim-help-collide-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("index.json"),
+            r#"[{"id":"chisel","title":"Chisel topic","category":"Items","file":"chisel.md"}]"#,
+        )
+        .unwrap();
+        std::fs::write(dir.join("chisel.md"), "Static chisel help.").unwrap();
+        let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
+        let mut world = World::new();
+        world.insert_resource(crate::seed::AreaBlueprintDir(data.join("areas")));
+        let actor = world.spawn_empty().id();
+        let text = resolve_help(&mut world, &dir, "chis", false, actor);
+        assert!(text.contains("Choose a more specific topic:"), "{text}");
+        assert!(text.contains("chisel (topic)"), "{text}");
+        assert!(text.contains("chisel (chisel)"), "{text}");
+        assert!(!text.contains("Static chisel help."), "{text}");
+        let topic = resolve_help(&mut world, &dir, "chisel (topic)", false, actor);
+        assert!(topic.contains("Static chisel help."), "{topic}");
+        assert!(topic.contains("Chisel topic"), "{topic}");
+        let craft = resolve_help(&mut world, &dir, "chisel (chisel)", false, actor);
+        assert!(craft.contains("standard chisel"), "{craft}");
+        assert!(!craft.contains("Static chisel help."), "{craft}");
+        let mixed = resolve_help(&mut world, &dir, "Chisel (Chisel)", false, actor);
+        assert!(mixed.contains("standard chisel"), "{mixed}");
+        assert!(!mixed.contains("Static chisel help."), "{mixed}");
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
