@@ -202,3 +202,103 @@ fn relogin_in_death_void_whispers_without_duplicate_corpse() {
         1
     );
 }
+
+fn walk_to_rat(mud: &mut Mud, s: harness::Session) {
+    for line in [
+        "east",
+        "east",
+        "northeast",
+        "east",
+        "east",
+        "east",
+        "east",
+        "north",
+        "east",
+        "east",
+    ] {
+        let _ = mud.send(s, line);
+    }
+}
+
+fn doom_player_vs_rat(mud: &mut Mud, name: &str) {
+    mud.edit_soul(name, |soul| {
+        soul.defense_mode = "none".into();
+        soul.injury = example_mud::savage_rules::InjuryCondition::CriticallyInjured;
+        soul.attribute_modifiers.insert("defense".into(), -20);
+    });
+    mud.edit_soul("rat", |soul| {
+        soul.defense_mode = "none".into();
+        soul.attribute_modifiers.insert("melee_attack".into(), 40);
+        soul.attribute_modifiers.insert("body".into(), 20);
+    });
+}
+
+fn fight_until(mud: &mut Mud, s: harness::Session, needle: &str) -> String {
+    let mut transcript = mud.send(s, "kill rat").text().to_string();
+    for _ in 0..80 {
+        if transcript.contains(needle) {
+            break;
+        }
+        transcript.push_str(mud.send(s, "look").text());
+    }
+    transcript
+}
+
+#[test]
+fn live_combat_death_voids_without_panic() {
+    let mut mud = Mud::with_savage_soul();
+    let s = enter(&mut mud, "fight@example.com", "Victim");
+    walk_to_rat(&mut mud, s);
+    doom_player_vs_rat(&mut mud, "Victim");
+    let transcript = fight_until(&mut mud, s, "Off the Mortal Coil");
+    assert!(
+        transcript.contains("Combat begins"),
+        "combat never started: {transcript}"
+    );
+    mud.send(s, "look")
+        .assert_contains("Off the Mortal Coil")
+        .assert_contains("YOU ARE DEAD!");
+    mud.send(s, "regenerate")
+        .assert_contains("Royal Oak Med Room");
+    mud.send(s, "look")
+        .assert_excludes("The corpse of Victim lies here.");
+    walk_to_rat(&mut mud, s);
+    let look = mud.send(s, "look");
+    assert!(
+        look.contains("The corpse of Victim lies here.")
+            || look.contains("The remains of Victim lies here.")
+            || look.contains("The remains of Victim lie here."),
+        "{}",
+        look.text()
+    );
+}
+
+#[test]
+fn live_combat_death_with_token_saves_without_panic() {
+    let mut mud = Mud::with_savage_soul();
+    let s = enter(&mut mud, "fightok@example.com", "Guarded");
+    mud.edit_character("Guarded", |c| c.credits = 20000);
+    mud.send(s, "east").assert_contains("Medical Center Hub");
+    let _ = mud.send(s, "buy token");
+    mud.send(s, "wear token")
+        .assert_contains("You wear Phoenix Resurrection Token");
+    mud.send(s, "west").assert_contains("Royal Oak Med Room");
+    walk_to_rat(&mut mud, s);
+    doom_player_vs_rat(&mut mud, "Guarded");
+    let transcript = fight_until(&mut mud, s, "Royal Oak Med Room");
+    assert!(
+        transcript.contains("Combat begins"),
+        "combat never started: {transcript}"
+    );
+    let look = mud.send(s, "look");
+    look.assert_contains("Royal Oak Med Room");
+    assert!(
+        look.contains("The corpse of Guarded lies here.")
+            || look.contains("The remains of Guarded lies here.")
+            || look.contains("The remains of Guarded lie here."),
+        "{}",
+        look.text()
+    );
+    mud.send(s, "score").assert_contains("Uninjured");
+    mud.send(s, "equipment").assert_contains("Token: none");
+}

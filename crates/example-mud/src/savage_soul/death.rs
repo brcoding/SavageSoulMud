@@ -111,14 +111,12 @@ fn spawn_player_corpse(world: &mut World, name: &str, injury: InjuryCondition, r
 }
 
 fn clear_downed(world: &mut World, actor: Entity) {
-    world
-        .resource_mut::<Battles>()
-        .0
-        .retain(|b| b.player != actor && b.npc != actor);
-    world
-        .resource_mut::<Resting>()
-        .0
-        .retain(|(e, _, _)| *e != actor);
+    if let Some(mut battles) = world.get_resource_mut::<Battles>() {
+        battles.0.retain(|b| b.player != actor && b.npc != actor);
+    }
+    if let Some(mut resting) = world.get_resource_mut::<Resting>() {
+        resting.0.retain(|(e, _, _)| *e != actor);
+    }
     crate::soulboy::cancel(world, actor, false);
     if let Some(mut c) = world.get_mut::<Character>(actor) {
         for key in [
@@ -140,12 +138,11 @@ fn load_kg(world: &mut World, actor: Entity, skip: Option<Entity>) -> f64 {
         .into_iter()
         .filter(|(e, _)| Some(*e) != skip)
         .filter_map(|(_, o)| {
-            world
-                .resource::<EquipmentCatalog>()
-                .0
-                .iter()
-                .find(|g| g.name.eq_ignore_ascii_case(&o.name))
-                .map(|g| g.weight_kg)
+            world.get_resource::<EquipmentCatalog>().and_then(|c| {
+                c.0.iter()
+                    .find(|g| g.name.eq_ignore_ascii_case(&o.name))
+                    .map(|g| g.weight_kg)
+            })
         })
         .sum()
 }
@@ -207,11 +204,10 @@ fn equipped_token(world: &mut World, actor: Entity, soul: &SoulData) -> Option<E
     if soul.token.is_empty() {
         return None;
     }
-    let ok = world
-        .resource::<EquipmentCatalog>()
-        .0
-        .iter()
-        .any(|g| g.kind == "token" && g.name.eq_ignore_ascii_case(&soul.token));
+    let ok = world.get_resource::<EquipmentCatalog>().is_some_and(|c| {
+        c.0.iter()
+            .any(|g| g.kind == "token" && g.name.eq_ignore_ascii_case(&soul.token))
+    });
     if !ok {
         return None;
     }
@@ -273,11 +269,13 @@ fn void_death(world: &mut World, actor: Entity, origin: Entity) {
     }
     if let Some(void) = void {
         place_live(world, actor, void);
-        let now = world.resource::<Time>().elapsed_secs_f64();
-        world
-            .resource_mut::<DeathWhispers>()
-            .0
-            .insert(actor, now + 15.0);
+        let now = world
+            .get_resource::<Time>()
+            .map(|t| t.elapsed_secs_f64())
+            .unwrap_or(0.0);
+        if let Some(mut whispers) = world.get_resource_mut::<DeathWhispers>() {
+            whispers.0.insert(actor, now + 15.0);
+        }
         reply(world, actor, VOID_MSG);
         look(world, actor, void);
     } else {
@@ -319,25 +317,24 @@ pub(super) fn tick(world: &mut World) {
             on_player_death(world, actor);
         }
     }
-    let now = world.resource::<Time>().elapsed_secs_f64();
+    let now = world
+        .get_resource::<Time>()
+        .map(|t| t.elapsed_secs_f64())
+        .unwrap_or(0.0);
     let in_void: Vec<_> = world
         .query_filtered::<Entity, With<Player>>()
         .iter(world)
         .filter(|e| in_slug(world, *e, "savsoul", "death"))
         .collect();
     for actor in in_void {
-        world
-            .resource_mut::<DeathWhispers>()
-            .0
-            .entry(actor)
-            .or_insert(now + 15.0);
+        if let Some(mut whispers) = world.get_resource_mut::<DeathWhispers>() {
+            whispers.0.entry(actor).or_insert(now + 15.0);
+        }
     }
     let waiting: Vec<_> = world
-        .resource::<DeathWhispers>()
-        .0
-        .iter()
-        .map(|(e, t)| (*e, *t))
-        .collect();
+        .get_resource::<DeathWhispers>()
+        .map(|w| w.0.iter().map(|(e, t)| (*e, *t)).collect())
+        .unwrap_or_default();
     let mut next = HashMap::new();
     for (actor, due) in waiting {
         if world.get::<Player>(actor).is_none() || !in_slug(world, actor, "savsoul", "death") {
@@ -350,7 +347,9 @@ pub(super) fn tick(world: &mut World) {
             next.insert(actor, due);
         }
     }
-    world.resource_mut::<DeathWhispers>().0 = next;
+    if let Some(mut whispers) = world.get_resource_mut::<DeathWhispers>() {
+        whispers.0 = next;
+    }
 }
 
 pub(super) fn regenerate(world: &mut World, actor: Entity) -> Result<(), String> {
@@ -366,7 +365,9 @@ pub(super) fn regenerate(world: &mut World, actor: Entity) -> Result<(), String>
     let med = med_room(world).ok_or("Royal Oak Med Room is missing.")?;
     persist(world, actor, &soul, None, Some(med))?;
     place_live(world, actor, med);
-    world.resource_mut::<DeathWhispers>().0.remove(&actor);
+    if let Some(mut whispers) = world.get_resource_mut::<DeathWhispers>() {
+        whispers.0.remove(&actor);
+    }
     reply(world, actor, "With a great rush of matter and energy, you rematerialize into a corporeal state, and find yourself in the Royal Oak Med Room.");
     look(world, actor, med);
     Ok(())
@@ -385,5 +386,7 @@ pub(super) fn return_if_void(world: &mut World, target: Entity) {
     }
     place_live(world, target, med);
     look(world, target, med);
-    world.resource_mut::<DeathWhispers>().0.remove(&target);
+    if let Some(mut whispers) = world.get_resource_mut::<DeathWhispers>() {
+        whispers.0.remove(&target);
+    }
 }

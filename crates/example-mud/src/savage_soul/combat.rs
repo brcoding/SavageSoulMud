@@ -11,10 +11,21 @@ use narration::describe_strike;
 pub(super) fn tick_battles(world: &mut World) {
     let now = world.resource::<Time>().elapsed_secs_f64();
     let mut battles = world.remove_resource::<Battles>().unwrap_or_default();
-    battles
-        .0
-        .retain_mut(|battle| advance_battle(world, battle, now));
+    let mut dead_players = Vec::new();
+    battles.0.retain_mut(|battle| {
+        let keep = advance_battle(world, battle, now);
+        if world
+            .get::<SoulData>(battle.player)
+            .is_some_and(|s| s.injury.is_dead())
+        {
+            dead_players.push(battle.player);
+        }
+        keep
+    });
     world.insert_resource(battles);
+    for player in dead_players {
+        super::death::on_player_death(world, player);
+    }
 }
 
 struct CombatRound {
@@ -320,9 +331,6 @@ fn finish_round(
                 "\n"
             }),
         );
-    }
-    if player_dead {
-        super::death::on_player_death(world, battle.player);
     }
     if finished {
         return false;
