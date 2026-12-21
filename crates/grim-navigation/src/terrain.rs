@@ -1,6 +1,6 @@
-//! Room terrain tags used by Soulboy routing.
+//! Room terrain tags used by navigation routing.
 use bevy::prelude::*;
-use grim::Room;
+use grim_world::Room;
 use serde::Deserialize;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -106,7 +106,7 @@ pub fn classify_room(room: &Room, explicit: Option<&RoomTerrain>) -> RoomTerrain
     RoomTerrain::Normal
 }
 
-pub(crate) fn room_terrain(world: &World, room: Entity) -> RoomTerrain {
+pub fn room_terrain(world: &World, room: Entity) -> RoomTerrain {
     let Some(r) = world.get::<Room>(room) else {
         return RoomTerrain::Impassable;
     };
@@ -119,7 +119,7 @@ mod tests {
 
     fn room(slug: &str, name: &str, desc: &str) -> Room {
         Room {
-            id: grim::GrimId::new(),
+            id: grim_core::GrimId::new(),
             friendly_id: slug.into(),
             name: name.into(),
             description: desc.into(),
@@ -130,14 +130,14 @@ mod tests {
     #[test]
     fn classifies_lake_docks_slag_and_overrides() {
         let water = room(
-            "morlocklakewater02",
-            "South Tully Lake",
+            "sunkenlake02",
+            "Sunken Lake",
             "The surface of the water bubbles.",
         );
         assert_eq!(classify_room(&water, None), RoomTerrain::Water);
         let docks = room(
-            "morlocklakedock",
-            "Tully Lake Docks",
+            "sunkenlakedock",
+            "Sunken Lake Docks",
             "The dock stands precariously out in the water.",
         );
         assert_eq!(classify_room(&docks, None), RoomTerrain::Normal);
@@ -183,13 +183,13 @@ mod tests {
         let lava = room("pit", "Cave", "A pool of molten lava blocks the way.");
         assert_eq!(classify_room(&lava, None), RoomTerrain::Impassable);
         let lake = room(
-            "morlocklakewater02",
-            "South Tully Lake",
+            "sunkenlake02",
+            "Sunken Lake",
             "The surface of the water bubbles with an unusual green hue.",
         );
         assert_eq!(classify_room(&lake, None), RoomTerrain::Water);
         let marsh = room(
-            "zombiemarsh01",
+            "darkmarsh01",
             "Misty Ruins",
             "Mist rises up like a wall in all directions.",
         );

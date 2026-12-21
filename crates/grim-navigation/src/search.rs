@@ -1,33 +1,36 @@
-//! Loose destination search for Soulboy.
+//! Loose destination search for rooms and NPCs.
 use super::routing::{concealed_rooms, RouteMap};
 use super::terrain::{room_terrain, RoomTerrain};
+use crate::hooks::hooks;
 use bevy::prelude::*;
-use grim::components::Name as GrimName;
-use grim::{Area, Character, Creature, InRoom, Room};
+use grim_actor::{Character, Creature, InRoom};
+use grim_core::components::Name as GrimName;
+use grim_core::Cardinal;
+use grim_world::{Area, Room};
 use std::collections::HashSet;
 
-pub(crate) const QUERY_TOO_LONG: &str = "Keep location queries under 64 characters.";
+pub const QUERY_TOO_LONG: &str = "Keep location queries under 64 characters.";
 
-pub(crate) fn query_over_limit(query: &str) -> bool {
+pub fn query_over_limit(query: &str) -> bool {
     let n = normalize(query);
     n.chars().count() > 64 || n.split_whitespace().count() > 8
 }
 
 #[derive(Debug)]
-pub(crate) enum SearchOutcome {
+pub enum SearchOutcome {
     Found {
         room: Entity,
         display_name: String,
         area_name: String,
         fuzzy: bool,
-        route: Option<Vec<(grim::Cardinal, Entity)>>,
+        route: Option<Vec<(Cardinal, Entity)>>,
         terrain: RoomTerrain,
         alternatives: Vec<String>,
     },
     NotFound,
 }
 
-pub(crate) fn normalize(text: &str) -> String {
+pub fn normalize(text: &str) -> String {
     let mut out = String::new();
     let mut space = false;
     for c in text.chars() {
@@ -42,7 +45,7 @@ pub(crate) fn normalize(text: &str) -> String {
     out.trim().to_string()
 }
 
-pub(crate) fn damerau(a: &str, b: &str) -> usize {
+pub fn damerau(a: &str, b: &str) -> usize {
     let a: Vec<char> = a.chars().collect();
     let b: Vec<char> = b.chars().collect();
     let (n, m) = (a.len(), b.len());
@@ -258,19 +261,15 @@ fn room_hits(world: &mut World, query: &str, hidden: &HashSet<Entity>) -> Vec<Hi
 }
 
 fn npc_hits(world: &mut World, query: &str, hidden: &HashSet<Entity>) -> Vec<Hit> {
-    let npcs: Vec<(String, Entity)> = world
-        .query_filtered::<(
-            &GrimName,
-            &InRoom,
-            Option<&crate::savage_rules::SoulData>,
-        ), With<Creature>>()
+    let listed = hooks(world).npc_listed;
+    let npcs: Vec<(Entity, String, Entity)> = world
+        .query_filtered::<(Entity, &GrimName, &InRoom), With<Creature>>()
         .iter(world)
-        .filter(|(_, _, soul)| soul.is_none_or(|s| !s.is_incapacitated()))
-        .map(|(n, loc, _)| (n.0.clone(), loc.room))
+        .map(|(entity, n, loc)| (entity, n.0.clone(), loc.room))
         .collect();
     let mut hits = Vec::new();
-    for (name, room) in npcs {
-        if hidden.contains(&room) {
+    for (entity, name, room) in npcs {
+        if !listed(world, entity) || hidden.contains(&room) {
             continue;
         }
         let Some((tier, edit_cost)) = score_text(query, &name, true, false) else {
@@ -311,7 +310,7 @@ fn apply_routes(hits: &mut [Hit], routes: &RouteMap) {
     }
 }
 
-pub(crate) fn any_match(world: &mut World, query: &str, actor: Entity, start: Entity) -> bool {
+pub fn any_match(world: &mut World, query: &str, actor: Entity, start: Entity) -> bool {
     if query_over_limit(query) {
         return false;
     }
@@ -320,12 +319,7 @@ pub(crate) fn any_match(world: &mut World, query: &str, actor: Entity, start: En
 }
 
 /// Find the best room or NPC destination for `query`.
-pub(crate) fn search(
-    world: &mut World,
-    query: &str,
-    routes: &RouteMap,
-    actor: Entity,
-) -> SearchOutcome {
+pub fn search(world: &mut World, query: &str, routes: &RouteMap, actor: Entity) -> SearchOutcome {
     if query_over_limit(query) {
         return SearchOutcome::NotFound;
     }
@@ -358,15 +352,20 @@ pub(crate) fn search(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::soulboy::routing::route_map;
-    use grim::{Exits, GrimId};
+    use crate::hooks::NavigationHooks;
+    use crate::routing::route_map;
+    use grim_core::GrimId;
+    use grim_world::Exits;
+
+    #[derive(Component)]
+    struct Downed;
 
     fn spawn_area(world: &mut World) -> Entity {
         world
             .spawn(Area {
                 id: GrimId::new(),
-                friendly_id: "foundry-works".into(),
-                name: "Southfield Foundry Works".into(),
+                friendly_id: "workshop".into(),
+                name: "Ironworks Guild".into(),
             })
             .id()
     }
@@ -388,36 +387,36 @@ mod tests {
 
     #[test]
     fn matches_exact_prefix_typos_and_rejects_garbage() {
-        assert_eq!(damerau("foudnry", "foundry"), 1);
-        assert_eq!(normalize("Foundry, Concourse!"), "foundry concourse");
+        assert_eq!(damerau("workhsop", "workshop"), 1);
+        assert_eq!(normalize("Workshop, Hall!"), "workshop hall");
         let mut world = World::new();
         let area = spawn_area(&mut world);
-        let conc = spawn_room(&mut world, area, "foundry-concourse", "Foundry Concourse");
-        let crib = spawn_room(&mut world, area, "foundry-store", "Foundry Supply Crib");
-        let south = spawn_room(&mut world, area, "southfieldcityeast02", "East Southfield");
+        let conc = spawn_room(&mut world, area, "workshop-hall", "Workshop Hall");
+        let crib = spawn_room(&mut world, area, "workshop-store", "Workshop Supply Crib");
+        let south = spawn_room(&mut world, area, "east-road-02", "East Road");
         world
             .get_mut::<Exits>(south)
             .unwrap()
             .exits
-            .insert(grim::Cardinal::West, conc);
+            .insert(Cardinal::West, conc);
         world
             .get_mut::<Exits>(conc)
             .unwrap()
             .exits
-            .insert(grim::Cardinal::East, south);
+            .insert(Cardinal::East, south);
         world
             .get_mut::<Exits>(conc)
             .unwrap()
             .exits
-            .insert(grim::Cardinal::South, crib);
+            .insert(Cardinal::South, crib);
         world
             .get_mut::<Exits>(crib)
             .unwrap()
             .exits
-            .insert(grim::Cardinal::North, conc);
+            .insert(Cardinal::North, conc);
         world.spawn((
             Creature,
-            GrimName("Foreman Rigs".into()),
+            GrimName("Master Smith".into()),
             InRoom { room: conc },
         ));
         let actor = world.spawn_empty().id();
@@ -426,16 +425,16 @@ mod tests {
             SearchOutcome::Found { room, fuzzy, .. } => (room, fuzzy),
             SearchOutcome::NotFound => panic!("no match for {q}"),
         };
-        assert_eq!(found("Foundry Concourse", &mut world).0, conc);
-        assert_eq!(found("foundry conc", &mut world).0, conc);
-        assert_eq!(found("foun conc", &mut world).0, conc);
+        assert_eq!(found("Workshop Hall", &mut world).0, conc);
+        assert_eq!(found("workshop ha", &mut world).0, conc);
+        assert_eq!(found("work hall", &mut world).0, conc);
         assert_eq!(found("supply crib", &mut world).0, crib);
-        assert_eq!(found("faundry concorse", &mut world), (conc, true));
-        assert_eq!(found("foudnry", &mut world).0, conc);
-        assert_eq!(found("soutfeild", &mut world).0, south);
+        assert_eq!(found("workhsop hll", &mut world), (conc, true));
+        assert_eq!(found("workhsop", &mut world).0, conc);
+        assert_eq!(found("est raod", &mut world).0, south);
         assert_eq!(found("suply crb", &mut world).0, crib);
-        assert_eq!(found("foundryconcourse", &mut world).0, conc);
-        match search(&mut world, "foreman rigs", &routes, actor) {
+        assert_eq!(found("workshophall", &mut world).0, conc);
+        match search(&mut world, "master smith", &routes, actor) {
             SearchOutcome::Found { room, .. } => assert_eq!(room, conc),
             SearchOutcome::NotFound => panic!("npc"),
         }
@@ -449,54 +448,55 @@ mod tests {
     fn short_queries_duplicates_and_live_npcs() {
         let mut world = World::new();
         let area = spawn_area(&mut world);
-        let conc = spawn_room(&mut world, area, "foundry-concourse", "Foundry Concourse");
+        let conc = spawn_room(&mut world, area, "workshop-hall", "Workshop Hall");
         let named = spawn_room(&mut world, area, "e-room", "E");
         let near = spawn_room(&mut world, area, "twin-near", "Twin Hall");
         let far = spawn_room(&mut world, area, "twin-far", "Twin Hall");
-        let south = spawn_room(&mut world, area, "southfieldcityeast02", "East Southfield");
+        let south = spawn_room(&mut world, area, "east-road-02", "East Road");
         world
             .get_mut::<Exits>(south)
             .unwrap()
             .exits
-            .insert(grim::Cardinal::West, conc);
+            .insert(Cardinal::West, conc);
         world
             .get_mut::<Exits>(conc)
             .unwrap()
             .exits
-            .insert(grim::Cardinal::East, south);
+            .insert(Cardinal::East, south);
         world
             .get_mut::<Exits>(conc)
             .unwrap()
             .exits
-            .insert(grim::Cardinal::North, near);
+            .insert(Cardinal::North, near);
         world
             .get_mut::<Exits>(near)
             .unwrap()
             .exits
-            .insert(grim::Cardinal::South, conc);
+            .insert(Cardinal::South, conc);
         world
             .get_mut::<Exits>(near)
             .unwrap()
             .exits
-            .insert(grim::Cardinal::West, far);
+            .insert(Cardinal::West, far);
         world
             .get_mut::<Exits>(far)
             .unwrap()
             .exits
-            .insert(grim::Cardinal::East, near);
+            .insert(Cardinal::East, near);
         world.spawn((
             Creature,
-            GrimName("Foreman Rigs".into()),
+            GrimName("Master Smith".into()),
             InRoom { room: conc },
         ));
+        world.insert_resource(NavigationHooks {
+            npc_listed: |world, entity| world.get::<Downed>(entity).is_none(),
+            ..Default::default()
+        });
         world.spawn((
             Creature,
             GrimName("Stunned Guard".into()),
             InRoom { room: conc },
-            crate::savage_rules::SoulData {
-                stunned: true,
-                ..Default::default()
-            },
+            Downed,
         ));
         let actor = world.spawn_empty().id();
         let routes = route_map(&mut world, actor, south);
@@ -516,7 +516,7 @@ mod tests {
             SearchOutcome::Found { room, .. } => assert_eq!(room, near),
             SearchOutcome::NotFound => panic!("twin"),
         }
-        match search(&mut world, "foreman rigs", &routes, actor) {
+        match search(&mut world, "master smith", &routes, actor) {
             SearchOutcome::Found { room, .. } => assert_eq!(room, conc),
             SearchOutcome::NotFound => panic!("npc"),
         }
@@ -537,10 +537,10 @@ mod tests {
         assert!(query_over_limit(
             "one two three four five six seven eight nine"
         ));
-        assert!(!query_over_limit("foundry concourse"));
+        assert!(!query_over_limit("workshop hall"));
         let mut world = World::new();
         let area = spawn_area(&mut world);
-        let conc = spawn_room(&mut world, area, "foundry-concourse", "Foundry Concourse");
+        let conc = spawn_room(&mut world, area, "workshop-hall", "Workshop Hall");
         let actor = world.spawn_empty().id();
         let routes = route_map(&mut world, actor, conc);
         assert!(matches!(

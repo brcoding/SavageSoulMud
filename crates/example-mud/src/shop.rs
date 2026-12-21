@@ -34,31 +34,7 @@ fn reply(world: &mut World, actor: Entity, text: String) {
 }
 
 pub(crate) fn held(world: &mut World, actor: Entity) -> Vec<(Entity, StoredObject)> {
-    world
-        .query_filtered::<(
-            Entity,
-            &GrimName,
-            Option<&Description>,
-            Option<&Keywords>,
-            Option<&RoomDescription>,
-            Option<&grim::components::ItemCondition>,
-            &CarriedBy,
-        ), With<Object>>()
-        .iter(world)
-        .filter(|(_, _, _, _, _, _, h)| h.carrier == actor)
-        .map(|(e, n, d, k, r, condition, _)| {
-            (
-                e,
-                StoredObject {
-                    condition: condition.cloned(),
-                    name: n.0.clone(),
-                    description: d.map(|x| x.0.clone()).unwrap_or_default(),
-                    keywords: k.map(|x| x.0.clone()).unwrap_or_default(),
-                    room_description: r.map(|x| x.0.clone()).unwrap_or_default(),
-                },
-            )
-        })
-        .collect()
+    grim::carried_objects(world, actor)
 }
 
 /// Commit one complete character snapshot before changing live credits/items.

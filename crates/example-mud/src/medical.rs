@@ -173,7 +173,9 @@ pub(crate) fn place(world: &mut World, actor: Entity, arg: &str) -> Result<(), S
     if !item.name.starts_with("corpse of ") || !item.keywords.iter().any(|k| k == "corpse") {
         return Err("Only a corpse can be regenerated on the table.".into());
     }
-    if item.keywords.iter().any(|k| k == "player_corpse") {
+    if world.get::<grim::death::PlayerCorpse>(*corpse).is_some()
+        || item.keywords.iter().any(|k| k == "player_corpse")
+    {
         return Err("A player's remains cannot be regenerated on the medical table.".into());
     }
     let now = std::time::SystemTime::now()

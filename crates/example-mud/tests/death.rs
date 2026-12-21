@@ -19,11 +19,20 @@ fn kill(mud: &mut Mud, name: &str) {
 fn death_without_token_voids_then_regenerate_restores() {
     let mut mud = Mud::with_savage_soul();
     let s = enter(&mut mud, "dead@example.com", "Mortal");
+    mud.edit_character("Mortal", |c| {
+        c.game_state
+            .insert("combat_opponent".into(), serde_json::json!("rat"));
+        c.game_state
+            .insert("posture_display".into(), serde_json::json!("sitting"));
+    });
     kill(&mut mud, "Mortal");
     let _ = mud.recv(s);
     mud.send(s, "look")
         .assert_contains("Off the Mortal Coil")
         .assert_contains("YOU ARE DEAD!");
+    let saved = mud.saved_character("Mortal");
+    assert!(!saved.game_state.contains_key("combat_opponent"));
+    assert!(!saved.game_state.contains_key("posture_display"));
     mud.send(s, "east").assert_contains("cannot act");
     mud.send(s, "regenerate")
         .assert_contains("Royal Oak Med Room");

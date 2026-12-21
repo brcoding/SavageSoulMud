@@ -1,14 +1,16 @@
-//! Weighted room graph and Dijkstra routes for Soulboy.
+//! Weighted room graph and Dijkstra routes.
 use super::terrain::{room_terrain, RoomTerrain};
+use crate::hooks::hooks;
 use bevy::prelude::*;
-use grim::{
-    Cardinal, CarriedBy, Character, DarkVision, Door, Doors, Exits, LightSource, Room, RoomDarkness,
-};
+use grim_actor::{DarkVision, InRoom};
+use grim_core::components::CarriedBy;
+use grim_core::Cardinal;
+use grim_world::{Door, Doors, Exits, LightSource, Room, RoomDarkness};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
 
 #[derive(Clone, Debug)]
-pub(crate) struct RouteMap {
+pub struct RouteMap {
     pub start: Entity,
     pub best: HashMap<Entity, (u32, u32)>,
     pub parent: HashMap<Entity, (Entity, Cardinal)>,
@@ -63,29 +65,10 @@ fn actor_has_light(world: &mut World, actor: Entity) -> bool {
 
 fn lit_rooms(world: &mut World) -> HashSet<Entity> {
     world
-        .query_filtered::<&grim::InRoom, With<LightSource>>()
+        .query_filtered::<&InRoom, With<LightSource>>()
         .iter(world)
         .map(|placed| placed.room)
         .collect()
-}
-
-fn quest_ok(world: &World, actor: Entity) -> bool {
-    world
-        .get::<Character>(actor)
-        .and_then(|c| c.game_state.get("quests"))
-        .and_then(|v| v.as_array())
-        .is_some_and(|quests| {
-            quests
-                .iter()
-                .filter_map(|v| v.as_str())
-                .any(|q| matches!(q, "Escape from Royal Oak" | "Savior of Royal Oak"))
-        })
-}
-
-fn gate_locked(world: &mut World, actor: Entity, from: &Room, dir: Cardinal) -> bool {
-    from.friendly_id == "romainstwallgate"
-        && dir == Cardinal::South
-        && (!quest_ok(world, actor) || !super::has_soulboy(world, actor))
 }
 
 fn door_at(world: &World, room: Entity, dir: Cardinal) -> Option<Door> {
@@ -109,7 +92,7 @@ pub(crate) fn step_cost(
             return None;
         }
     }
-    if gate_locked(world, actor, &from_room, dir) {
+    if (hooks(world).is_exit_blocked)(world, actor, &from_room, dir) {
         return None;
     }
     let terrain = room_terrain(world, to);
@@ -147,7 +130,7 @@ impl CloneRoom for Room {
 }
 
 /// Snapshot weighted routes from `start_room` for this actor.
-pub(crate) fn route_map(world: &mut World, actor: Entity, start_room: Entity) -> RouteMap {
+pub fn route_map(world: &mut World, actor: Entity, start_room: Entity) -> RouteMap {
     let mut best: HashMap<Entity, (u32, u32, u8, String)> = HashMap::new();
     let mut parent: HashMap<Entity, (Entity, Cardinal)> = HashMap::new();
     let start_id = world
@@ -244,7 +227,7 @@ fn bfs(
 }
 
 /// Rooms behind closed hidden doors and not otherwise visible from `start`.
-pub(crate) fn concealed_rooms(world: &World, start: Entity) -> HashSet<Entity> {
+pub fn concealed_rooms(world: &World, start: Entity) -> HashSet<Entity> {
     let visible = bfs(world, [start], true);
     let mut seeds = Vec::new();
     for room in &visible {
@@ -261,8 +244,14 @@ pub(crate) fn concealed_rooms(world: &World, start: Entity) -> HashSet<Entity> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use grim::{Character, GrimId};
+    use crate::hooks::NavigationHooks;
+    use grim_actor::Character;
+    use grim_core::GrimId;
     use std::collections::HashMap;
+
+    fn block_gate(_: &World, _: Entity, from: &Room, dir: Cardinal) -> bool {
+        from.friendly_id == "lockedgate" && dir == Cardinal::South
+    }
 
     fn spawn_room(world: &mut World, slug: &str, name: &str, desc: &str) -> Entity {
         world
@@ -304,7 +293,7 @@ mod tests {
                     config: HashMap::new(),
                     game_state: HashMap::new(),
                 },
-                grim::InRoom { room },
+                InRoom { room },
             ))
             .id()
     }
@@ -315,11 +304,11 @@ mod tests {
         let start = spawn_room(&mut world, "start", "Start", "A dry hall.");
         let water = spawn_room(
             &mut world,
-            "morlocklakewater02",
-            "South Tully Lake",
+            "sunkenlake02",
+            "Sunken Lake",
             "The surface of the water bubbles.",
         );
-        let shore = spawn_room(&mut world, "shore", "Tully Lake Docks", "A dry dock.");
+        let shore = spawn_room(&mut world, "shore", "Sunken Lake Docks", "A dry dock.");
         let rough = spawn_room(&mut world, "bog", "Bog", "A muddy swamp.");
         let road_a = spawn_room(&mut world, "roada", "Road A", "A dry road.");
         let road_b = spawn_room(&mut world, "roadb", "Road B", "A dry road.");
@@ -379,7 +368,11 @@ mod tests {
         assert!(map.cost(open).is_some());
 
         let mut world = World::new();
-        let gate = spawn_room(&mut world, "romainstwallgate", "Gate", "Wall.");
+        world.insert_resource(NavigationHooks {
+            is_exit_blocked: block_gate,
+            ..Default::default()
+        });
+        let gate = spawn_room(&mut world, "lockedgate", "Gate", "Wall.");
         let south = spawn_room(&mut world, "road", "Road", "South.");
         link(&mut world, gate, Cardinal::South, south);
         let actor = actor_in(&mut world, gate);
@@ -414,9 +407,9 @@ mod tests {
             .id();
         assert!(dark_path(&mut world));
         world.despawn(lamp);
-        world.spawn((LightSource, grim::InRoom { room: start }));
+        world.spawn((LightSource, InRoom { room: start }));
         assert!(!dark_path(&mut world));
-        world.spawn((LightSource, grim::InRoom { room: dark }));
+        world.spawn((LightSource, InRoom { room: dark }));
         assert!(dark_path(&mut world));
     }
 
@@ -453,20 +446,10 @@ mod tests {
         assert!(route_map(&mut world, actor, b).cost(a).is_none());
 
         let mut world = World::new();
-        let gate = spawn_room(&mut world, "romainstwallgate", "Gate", "Wall.");
+        let gate = spawn_room(&mut world, "lockedgate", "Gate", "Wall.");
         let south = spawn_room(&mut world, "road", "Road", "South.");
         link(&mut world, gate, Cardinal::South, south);
         let actor = actor_in(&mut world, gate);
-        world
-            .get_mut::<Character>(actor)
-            .unwrap()
-            .game_state
-            .insert("quests".into(), serde_json::json!(["Savior of Royal Oak"]));
-        world.spawn((
-            grim::Object,
-            grim::components::Name("Soulboy".into()),
-            CarriedBy { carrier: actor },
-        ));
         assert!(route_map(&mut world, actor, gate).cost(south).is_some());
     }
 

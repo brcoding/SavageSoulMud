@@ -1,11 +1,57 @@
-use super::search::{query_over_limit, search, SearchOutcome, QUERY_TOO_LONG};
+use super::routing::route_map;
+use super::search::{any_match, query_over_limit, search, SearchOutcome, QUERY_TOO_LONG};
 use super::terrain::RoomTerrain;
-use super::{dir_list, has_soulboy, reply, route_map};
+use crate::hooks::hooks;
 use bevy::prelude::*;
-use grim::{Cardinal, Character, InRoom};
+use grim_actor::{AttemptWalk, InRoom};
+use grim_core::events::InfoMessage;
+use grim_core::Cardinal;
+use grim_world::{Doors, Exits};
 use std::collections::{HashMap, VecDeque};
 
-pub(crate) const STEP_INTERVAL_SECS: f64 = 0.65;
+pub const STEP_INTERVAL_SECS: f64 = 0.65;
+
+pub fn short_dir(dir: Cardinal) -> &'static str {
+    match dir {
+        Cardinal::North => "n",
+        Cardinal::East => "e",
+        Cardinal::South => "s",
+        Cardinal::West => "w",
+        Cardinal::Up => "u",
+        Cardinal::Down => "d",
+        Cardinal::Northeast => "ne",
+        Cardinal::Northwest => "nw",
+        Cardinal::Southeast => "se",
+        Cardinal::Southwest => "sw",
+    }
+}
+
+pub fn dir_list(steps: &[(Cardinal, Entity)]) -> String {
+    steps
+        .iter()
+        .map(|(d, _)| short_dir(*d))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+pub(crate) fn reply(world: &mut World, actor: Entity, text: impl Into<String>) {
+    world.write_message(InfoMessage {
+        target: actor,
+        text: text.into(),
+    });
+}
+
+pub fn guard_revoked_move(mut walk: On<AttemptWalk>, mut walks: ResMut<AutoWalks>) {
+    if walks.consume_revoked(walk.actor, walk.room, walk.direction) {
+        walk.event_mut().denied = true;
+        walks.clear_pending(walk.actor);
+    }
+}
+
+pub fn walk_progress(world: &World, actor: Entity) -> Option<(String, usize)> {
+    let walk = world.get_resource::<AutoWalks>()?.walks.get(&actor)?;
+    Some((walk.destination_name.clone(), walk.steps.len()))
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SelfCmd {
     Move(Cardinal),
@@ -38,7 +84,7 @@ struct Revoked {
 }
 
 #[derive(Resource, Default)]
-pub(crate) struct AutoWalks {
+pub struct AutoWalks {
     pub(super) walks: HashMap<Entity, AutoWalk>,
     revoked_moves: HashMap<Entity, Vec<Revoked>>,
     tick: u64,
@@ -69,6 +115,11 @@ impl AutoWalks {
 
     pub(super) fn bump_tick(&mut self) {
         self.tick = self.tick.saturating_add(1);
+    }
+
+    pub fn drop_actor(&mut self, actor: Entity) {
+        self.revoke_in_flight(actor);
+        self.walks.remove(&actor);
     }
 
     pub(super) fn revoke_in_flight(&mut self, actor: Entity) {
@@ -116,13 +167,13 @@ pub(super) fn open_visible_door(
     dir: Cardinal,
 ) -> bool {
     let Some(to) = world
-        .get::<grim::Exits>(from)
+        .get::<Exits>(from)
         .and_then(|e| e.exits.get(&dir).copied())
     else {
         return false;
     };
     let Some(name) = world
-        .get::<grim::Doors>(from)
+        .get::<Doors>(from)
         .and_then(|d| d.doors.get(&dir))
         .filter(|door| !door.hidden && !door.open)
         .map(|door| door.name.clone())
@@ -131,30 +182,30 @@ pub(super) fn open_visible_door(
     };
     let back = dir.opposite();
     let reverse_ok = world
-        .get::<grim::Exits>(to)
+        .get::<Exits>(to)
         .and_then(|e| e.exits.get(&back).copied())
         == Some(from);
     if reverse_ok
         && world
-            .get::<grim::Doors>(to)
+            .get::<Doors>(to)
             .and_then(|d| d.doors.get(&back))
             .is_none()
     {
         return false;
     }
-    if let Some(mut doors) = world.get_mut::<grim::Doors>(from) {
+    if let Some(mut doors) = world.get_mut::<Doors>(from) {
         if let Some(door) = doors.doors.get_mut(&dir) {
             door.open = true;
         }
     }
     if reverse_ok {
-        if let Some(mut doors) = world.get_mut::<grim::Doors>(to) {
+        if let Some(mut doors) = world.get_mut::<Doors>(to) {
             if let Some(door) = doors.doors.get_mut(&back) {
                 door.open = true;
             }
         }
     }
-    world.write_message(grim::events::DoorEvent {
+    world.write_message(grim_core::events::DoorEvent {
         actor,
         from,
         to,
@@ -166,12 +217,15 @@ pub(super) fn open_visible_door(
 }
 
 pub(super) fn now(world: &World) -> f64 {
-    world.resource::<Time>().elapsed_secs_f64()
+    world
+        .get_resource::<Time>()
+        .map(|t| t.elapsed_secs_f64())
+        .unwrap_or(0.0)
 }
 
 pub(super) fn visible_closed_door(world: &World, room: Entity, dir: Cardinal) -> bool {
     world
-        .get::<grim::Doors>(room)
+        .get::<Doors>(room)
         .and_then(|d| d.doors.get(&dir))
         .is_some_and(|door| !door.hidden && !door.open)
 }
@@ -189,7 +243,7 @@ pub(super) fn stop_with(world: &mut World, actor: Entity, text: &str) {
 }
 
 /// Cancel auto-walk. Returns true when a walk was active.
-pub(crate) fn cancel(world: &mut World, actor: Entity, notify: bool) -> bool {
+pub fn cancel(world: &mut World, actor: Entity, notify: bool) -> bool {
     let active = world
         .get_resource::<AutoWalks>()
         .is_some_and(|w| w.walks.contains_key(&actor));
@@ -197,73 +251,34 @@ pub(crate) fn cancel(world: &mut World, actor: Entity, notify: bool) -> bool {
         drop_walk(world, actor);
     }
     if active && notify {
-        reply(world, actor, "Soulboy stops auto-walk.");
+        let brand = hooks(world).brand;
+        reply(world, actor, format!("{brand} stops auto-walk."));
     }
     active
 }
 
-pub(super) fn seated(world: &World, actor: Entity) -> bool {
-    world.get::<Character>(actor).is_some_and(|c| {
-        c.game_state.contains_key("posture") || c.game_state.contains_key("posture_display")
-    })
-}
-
-pub(super) fn can_walk(world: &World, actor: Entity) -> Result<(), &'static str> {
-    if crate::savage_soul::in_combat(world, actor) {
-        return Err("Soulboy stops auto-walk: you are in combat.");
-    }
-    if seated(world, actor) {
-        return Err("Soulboy stops auto-walk: stand up first.");
-    }
-    let blocked = world
-        .get::<crate::savage_rules::SoulData>(actor)
-        .is_some_and(|s| !s.can_move())
-        || world
-            .get::<Character>(actor)
-            .is_some_and(|c| c.game_state.contains_key("action_restriction"));
-    if blocked {
-        Err("Soulboy stops auto-walk: you cannot move right now.")
-    } else {
-        Ok(())
-    }
-}
-
 fn walk_ready(world: &mut World, actor: Entity) -> Result<Entity, String> {
-    if !has_soulboy(world, actor) {
-        return Err("You need a Soulboy. Visit Nurse Sue in the medical center hub.".into());
-    }
-    if crate::savage_soul::in_combat(world, actor) {
-        return Err("You cannot auto-walk while in combat.".into());
-    }
-    if seated(world, actor) {
-        return Err("Stand up before auto-walking.".into());
-    }
-    if world
-        .get::<crate::savage_rules::SoulData>(actor)
-        .is_some_and(|s| !s.can_move())
-        || world
-            .get::<Character>(actor)
-            .is_some_and(|c| c.game_state.contains_key("action_restriction"))
-    {
-        return Err("You cannot move right now.".into());
-    }
+    let hooks = hooks(world);
+    (hooks.can_navigate)(world, actor)?;
+    (hooks.can_step)(world, actor)?;
     world
         .get::<InRoom>(actor)
         .map(|r| r.room)
         .ok_or_else(|| "You are nowhere.".into())
 }
 
-pub(crate) fn start(world: &mut World, actor: Entity, query: &str) -> Result<(), String> {
+pub fn start_walk(world: &mut World, actor: Entity, query: &str) -> Result<(), String> {
     if query_over_limit(query) {
         return Err(QUERY_TOO_LONG.into());
     }
     let start_room = walk_ready(world, actor)?;
-    if !super::search::any_match(world, query, actor, start_room) {
-        return Err(format!("Soulboy found no match for '{query}'."));
+    let brand = hooks(world).brand;
+    if !any_match(world, query, actor, start_room) {
+        return Err(format!("{brand} found no match for '{query}'."));
     }
     let routes = route_map(world, actor, start_room);
     match search(world, query, &routes, actor) {
-        SearchOutcome::NotFound => Err(format!("Soulboy found no match for '{query}'.")),
+        SearchOutcome::NotFound => Err(format!("{brand} found no match for '{query}'.")),
         found => finish_start(world, actor, query, start_room, found),
     }
 }
@@ -285,14 +300,17 @@ fn finish_start(
         ..
     } = found
     else {
-        return Err(format!("Soulboy found no match for '{query}'."));
+        let brand = hooks(world).brand;
+        return Err(format!("{brand} found no match for '{query}'."));
     };
+    let policy = hooks(world);
+    let brand = policy.brand;
     if room == start_room {
         cancel(world, actor, false);
         reply(
             world,
             actor,
-            format!("Soulboy chimes: you are already at {display_name}."),
+            format!("{brand} chimes: you are already at {display_name}."),
         );
         return Ok(());
     }
@@ -302,7 +320,7 @@ fn finish_start(
             world,
             actor,
             format!(
-                "Soulboy found {display_name}, but will not route into water or impassable terrain."
+                "{brand} found {display_name}, but will not route into water or impassable terrain."
             ),
         );
         return Ok(());
@@ -312,48 +330,53 @@ fn finish_start(
         reply(
             world,
             actor,
-            format!("Soulboy found {display_name}, but no passable route is available from here."),
+            format!("{brand} found {display_name}, but no passable route is available from here."),
         );
         return Ok(());
     };
     let mut lines = Vec::new();
     if fuzzy {
         lines.push(format!(
-            "Soulboy matched '{query}' to {display_name} ({area_name})."
+            "{brand} matched '{query}' to {display_name} ({area_name})."
         ));
     }
     lines.push(format!(
-        "Soulboy plots a route to {display_name} ({} steps: {}). Walking... Use 'stop' or move to cancel.",
+        "{brand} plots a route to {display_name} ({} steps: {}). Walking... Use 'stop' or move to cancel.",
         steps.len(),
         dir_list(&steps)
     ));
     reply(world, actor, lines.join("\n"));
-    let started = now(world) + STEP_INTERVAL_SECS;
+    world.init_resource::<AutoWalks>();
+    let started = now(world) + policy.step_interval_secs;
     let carried = world
-        .resource::<AutoWalks>()
-        .walks
-        .get(&actor)
-        .map(|w| w.self_commands.clone())
+        .get_resource::<AutoWalks>()
+        .and_then(|w| w.walks.get(&actor).map(|walk| walk.self_commands.clone()))
         .unwrap_or_default();
-    if world.resource::<AutoWalks>().walks.contains_key(&actor) {
-        let mut walks = world.resource_mut::<AutoWalks>();
-        walks.revoke_in_flight(actor);
+    if world
+        .get_resource::<AutoWalks>()
+        .is_some_and(|w| w.walks.contains_key(&actor))
+    {
+        if let Some(mut walks) = world.get_resource_mut::<AutoWalks>() {
+            walks.revoke_in_flight(actor);
+        }
     }
-    world.resource_mut::<AutoWalks>().walks.insert(
-        actor,
-        AutoWalk {
-            destination: room,
-            destination_name: display_name,
-            steps: steps.into(),
-            next_step_at: started,
-            awaiting: None,
-            self_commands: carried,
-            armed: false,
-            in_flight_move: None,
-            paused: false,
-            pause_ticks: 0,
-        },
-    );
+    if let Some(mut walks) = world.get_resource_mut::<AutoWalks>() {
+        walks.walks.insert(
+            actor,
+            AutoWalk {
+                destination: room,
+                destination_name: display_name,
+                steps: steps.into(),
+                next_step_at: started,
+                awaiting: None,
+                self_commands: carried,
+                armed: false,
+                in_flight_move: None,
+                paused: false,
+                pause_ticks: 0,
+            },
+        );
+    }
     Ok(())
 }
 

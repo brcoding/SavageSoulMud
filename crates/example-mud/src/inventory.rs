@@ -2,17 +2,41 @@
 use bevy::prelude::*;
 use grim::events::InfoMessage;
 use grim::StoredObject;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
-const CATS: [&str; 8] = [
-    "Key Items",
-    "Weapons",
-    "Armor",
-    "Tools",
-    "Consumables",
-    "Corpses",
-    "Crafting Materials",
-    "Other",
+const CATS: [grim::InventoryCategory; 8] = [
+    grim::InventoryCategory {
+        name: "Key Items",
+        color: "{M",
+    },
+    grim::InventoryCategory {
+        name: "Weapons",
+        color: "{R",
+    },
+    grim::InventoryCategory {
+        name: "Armor",
+        color: "{B",
+    },
+    grim::InventoryCategory {
+        name: "Tools",
+        color: "{Y",
+    },
+    grim::InventoryCategory {
+        name: "Consumables",
+        color: "{G",
+    },
+    grim::InventoryCategory {
+        name: "Corpses",
+        color: "{r",
+    },
+    grim::InventoryCategory {
+        name: "Crafting Materials",
+        color: "{C",
+    },
+    grim::InventoryCategory {
+        name: "Other",
+        color: "{w",
+    },
 ];
 const FOOD: &[&str] = &[
     "food",
@@ -41,19 +65,6 @@ struct Sets {
     craft_tools: BTreeSet<String>,
     craft: BTreeSet<String>,
     meals: BTreeSet<String>,
-}
-
-fn cat_color(cat: &str) -> &'static str {
-    match cat {
-        "Key Items" => "{M",
-        "Weapons" => "{R",
-        "Armor" => "{B",
-        "Tools" => "{Y",
-        "Consumables" => "{G",
-        "Corpses" => "{r",
-        "Crafting Materials" => "{C",
-        _ => "{w",
-    }
 }
 
 fn has_key(item: &StoredObject, key: &str) -> bool {
@@ -197,9 +208,6 @@ fn category(ctx: &Ctx, item: &StoredObject, sets: &Sets) -> &'static str {
 }
 
 fn format_pack(items: &[StoredObject], ctx: &Ctx) -> String {
-    if items.is_empty() {
-        return "You are carrying nothing.".into();
-    }
     let sets = Sets {
         foundry_tools: foundry_tool_ids(ctx),
         craft_tools: craft_tool_ids(ctx),
@@ -212,7 +220,7 @@ fn format_pack(items: &[StoredObject], ctx: &Ctx) -> String {
     let mut wielded = false;
     let mut worn = false;
     let mut tokened = false;
-    let mut buckets: BTreeMap<&str, BTreeMap<String, usize>> = BTreeMap::new();
+    let mut rows = Vec::new();
     for item in items {
         let mut label = item.name.clone();
         let wielded_this =
@@ -239,29 +247,12 @@ fn format_pack(items: &[StoredObject], ctx: &Ctx) -> String {
         } else {
             category(ctx, item, &sets)
         };
-        *buckets.entry(cat).or_default().entry(label).or_default() += 1;
+        rows.push(grim::InventoryItem {
+            label,
+            category: cat,
+        });
     }
-    let mut lines = vec!["{MYou are carrying:{x".into()];
-    for cat in CATS {
-        let Some(rows) = buckets.get(cat) else {
-            continue;
-        };
-        lines.push(format!("  {}{cat}:{{x", cat_color(cat)));
-        for (label, count) in rows {
-            if *count == 1 {
-                lines.push(format!("    {label}"));
-            } else {
-                lines.push(format!("    {label} {{Wx{count}{{x"));
-            }
-        }
-    }
-    let total = items.len();
-    lines.push(if total == 1 {
-        "{MTotal:{x {W1{x item".into()
-    } else {
-        format!("{{MTotal:{{x {{W{total}{{x items")
-    });
-    lines.join("\n")
+    grim::format_categorized(&rows, &CATS, &grim::InventoryStyle::default())
 }
 
 pub(crate) fn show(world: &mut World, actor: Entity) {
@@ -403,7 +394,7 @@ mod tests {
         assert!(text.contains("{YTools:{x"), "{text}");
         assert!(text.contains("{CCrafting Materials:{x"), "{text}");
         for cat in CATS {
-            assert!(text.contains(&format!("{cat}:")), "{text}");
+            assert!(text.contains(&format!("{}:", cat.name)), "{text}");
         }
     }
 

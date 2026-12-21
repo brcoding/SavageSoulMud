@@ -1,0 +1,16 @@
+[package]
+name = "grim-navigation"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+grim-core = { path = "../grim-core" }
+grim-world = { path = "../grim-world" }
+grim-actor = { path = "../grim-actor" }
+grim-command = { path = "../grim-command" }
+grim-networking = { path = "../grim-networking" }
+bevy = { workspace = true, default-features = false }
+serde = { workspace = true }
+
+[dev-dependencies]
+chrono = { workspace = true }

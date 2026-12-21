@@ -1021,6 +1021,8 @@ dependencies = [
  "grim-command-events",
  "grim-config",
  "grim-core",
+ "grim-death",
+ "grim-navigation",
  "grim-networking",
  "grim-networking-telnet",
  "grim-object",
@@ -1119,6 +1121,34 @@ dependencies = [
  "nanoid",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "grim-death"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "chrono",
+ "grim-actor",
+ "grim-core",
+ "grim-object",
+ "grim-persistence",
+ "grim-world",
+ "serde_json",
+]
+
+[[package]]
+name = "grim-navigation"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "chrono",
+ "grim-actor",
+ "grim-command",
+ "grim-core",
+ "grim-networking",
+ "grim-world",
+ "serde",
 ]
 
 [[package]]

@@ -207,6 +207,22 @@ const ALLOWED_NORMAL: &[Edge] = &[
     // character file, so persistence reads things. grim-object does not
     // depend on grim-persistence, so no cycle.
     ("grim-persistence", "grim-object"),
+    // NOTE (player death): grim-death owns generic void death, corpses, whispers,
+    // and regenerate. It reads beings, rooms, things, and persistence. None of
+    // those depend back, so no cycle.
+    ("grim-death", "grim-core"),
+    ("grim-death", "grim-world"),
+    ("grim-death", "grim-actor"),
+    ("grim-death", "grim-object"),
+    ("grim-death", "grim-persistence"),
+    // NOTE (navigation): grim-navigation owns terrain, routes, search, and
+    // auto-walk. It reads rooms, beings, commands, and wire input. None of
+    // those depend back, so no cycle.
+    ("grim-navigation", "grim-core"),
+    ("grim-navigation", "grim-world"),
+    ("grim-navigation", "grim-actor"),
+    ("grim-navigation", "grim-command"),
+    ("grim-navigation", "grim-networking"),
     // ── Facade + binary ────────────────────────────────────────────────────────
     // NOTE (divergence #4): absent from §4's subsystem diagram. The facade `grim`
     // depends on and re-exports every subsystem (GrimDefaultPlugins, §1/§8 step 9);
@@ -225,6 +241,10 @@ const ALLOWED_NORMAL: &[Edge] = &[
     // NOTE (objects): the facade re-exports Object/CarriedBy/ObjectPlugin and
     // adds ObjectPlugin to the default plugin groups.
     ("grim", "grim-object"),
+    // NOTE (player death): the facade re-exports grim-death as `grim::death`.
+    ("grim", "grim-death"),
+    // NOTE (navigation): the facade re-exports grim-navigation as `grim::navigation`.
+    ("grim", "grim-navigation"),
     ("grim", "grim-world"),
     // NOTE (Placement Phase 2a step 2): the facade re-exports the actor beings +
     // ActorPlugin and adds ActorPlugin to GrimDefaultPlugins.

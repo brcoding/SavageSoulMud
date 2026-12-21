@@ -1,170 +1,153 @@
-//! Player death, corpse spawn, void whispers, and regeneration.
+//! Savage Soul death glue over grim-death.
 
 use super::*;
 use crate::savage_rules::InjuryCondition;
-use grim::components::{Description, Keywords, RoomDescription};
-use grim::{Area, Room};
-use std::collections::HashMap;
+use bevy::ecs::system::SystemParam;
+use grim::death::{
+    AttemptPlayerDeath, DeathOutcome, DeathPolicy, PlayerDied, PlayerRevived, PreparePlayerDeath,
+    PreparePlayerRevive,
+};
+use grim::{Area, RoomLocation};
 
 const WHISPER: &str = "A voice whispers: \"You may choose to regenerate into a new body here.\"";
 const VOID_MSG: &str = "You have died, leaving your corpse behind. Type 'regenerate' to return to Royal Oak Med Room in a new body.";
-#[derive(Resource, Default)]
-pub(super) struct DeathWhispers(HashMap<Entity, f64>);
+const REGEN_MSG: &str = "With a great rush of matter and energy, you rematerialize into a corporeal state, and find yourself in the Royal Oak Med Room.";
 
-pub(super) fn find_room(world: &mut World, area: &str, slug: &str) -> Option<Entity> {
-    world
-        .query::<(Entity, &Room)>()
-        .iter(world)
-        .find(|(_, r)| {
-            r.friendly_id == slug
-                && world
-                    .get::<Area>(r.area)
-                    .is_some_and(|a| a.friendly_id == area)
-        })
-        .map(|(e, _)| e)
-}
-
-fn med_room(world: &mut World) -> Option<Entity> {
-    find_room(world, "savsoul", "start")
-        .or_else(|| world.get_resource::<grim::StartingRoom>().map(|r| r.0))
-}
-
-fn in_slug(world: &World, actor: Entity, area: &str, slug: &str) -> bool {
-    world.get::<InRoom>(actor).is_some_and(|ir| {
-        world.get::<Room>(ir.room).is_some_and(|r| {
-            r.friendly_id == slug
-                && world
-                    .get::<Area>(r.area)
-                    .is_some_and(|a| a.friendly_id == area)
-        })
-    })
-}
-
-fn room_loc(world: &World, dest: Entity) -> Option<grim::RoomLocation> {
-    world.get::<Room>(dest).and_then(|r| {
-        world.get::<Area>(r.area).map(|a| grim::RoomLocation {
-            area: a.friendly_id.clone(),
-            room: r.friendly_id.clone(),
-        })
-    })
-}
-
-fn place_live(world: &mut World, actor: Entity, dest: Entity) {
-    if let Some(mut ir) = world.get_mut::<InRoom>(actor) {
-        ir.room = dest;
-    }
-}
-
-fn look(world: &mut World, actor: Entity, room: Entity) {
-    world.write_message(grim::events::LookRoom {
-        target: actor,
-        room,
+pub(super) fn register(app: &mut App) {
+    app.add_plugins(grim::death::DeathPlugin);
+    app.insert_resource(DeathPolicy {
+        death_room: Some(RoomLocation {
+            area: "savsoul".into(),
+            room: "death".into(),
+        }),
+        respawn_room: Some(RoomLocation {
+            area: "savsoul".into(),
+            room: "start".into(),
+        }),
+        whisper_interval_secs: 15.0,
+        whisper_text: WHISPER.into(),
+        void_message: VOID_MSG.into(),
+        regenerate_message: REGEN_MSG.into(),
+        corpse_condition: crate::conditions::fresh,
     });
+    app.add_observer(on_attempt_death);
+    app.add_observer(on_prepare_death);
+    app.add_observer(on_prepare_revive);
+    app.add_observer(on_revived);
+    app.add_observer(on_died);
 }
 
-fn announce_others(world: &mut World, room: Entity, actor: Entity, text: String) {
-    let viewers: Vec<_> = world
-        .query_filtered::<(Entity, &InRoom), With<Player>>()
-        .iter(world)
-        .filter(|(e, r)| r.room == room && *e != actor)
-        .map(|(e, _)| e)
-        .collect();
-    let hidden = world
-        .get::<Character>(actor)
-        .is_some_and(Character::is_hidden);
-    for target in viewers {
-        if hidden
-            && !world
-                .get::<Character>(target)
-                .is_some_and(Character::is_admin)
-        {
-            continue;
-        }
-        reply(world, target, text.clone());
-    }
+#[derive(SystemParam)]
+struct Glue<'w, 's> {
+    battles: Option<ResMut<'w, Battles>>,
+    resting: Option<ResMut<'w, Resting>>,
+    walks: Option<ResMut<'w, grim::navigation::AutoWalks>>,
+    catalog: Option<Res<'w, EquipmentCatalog>>,
+    policy: Option<Res<'w, DeathPolicy>>,
+    starting: Option<Res<'w, grim::StartingRoom>>,
+    souls: Query<'w, 's, &'static mut SoulData>,
+    characters: Query<'w, 's, &'static mut Character>,
+    names: Query<'w, 's, &'static GrimName>,
+    held: Query<'w, 's, (Entity, &'static GrimName, &'static CarriedBy), With<Object>>,
+    rooms: Query<'w, 's, (Entity, &'static grim::Room)>,
+    areas: Query<'w, 's, &'static Area>,
 }
 
-fn spawn_player_corpse(world: &mut World, name: &str, injury: InjuryCondition, room: Entity) {
-    let kind = if injury == InjuryCondition::Dead {
-        "corpse"
-    } else {
-        "remains"
-    };
-    let mut keywords = vec![
-        "corpse".into(),
-        "body".into(),
-        "remains".into(),
-        "player_corpse".into(),
-        name.to_lowercase(),
-    ];
-    keywords.sort();
-    keywords.dedup();
-    world.spawn((
-        Object,
-        crate::conditions::fresh(world),
-        GrimName(format!("{kind} of {name}")),
-        Keywords(keywords),
-        Description(vec![format!("The {kind} of {name}.")]),
-        RoomDescription(format!("The {kind} of {name} lies here.")),
-        InRoom { room },
-    ));
-}
-
-fn clear_downed(world: &mut World, actor: Entity) {
-    if let Some(mut battles) = world.get_resource_mut::<Battles>() {
-        battles.0.retain(|b| b.player != actor && b.npc != actor);
-    }
-    if let Some(mut resting) = world.get_resource_mut::<Resting>() {
-        resting.0.retain(|(e, _, _)| *e != actor);
-    }
-    crate::soulboy::cancel(world, actor, false);
-    if let Some(mut c) = world.get_mut::<Character>(actor) {
-        for key in [
-            "combat_opponent",
-            "posture",
-            "posture_room",
-            "posture_display",
-        ] {
-            c.game_state.remove(key);
-        }
-        if let Some(state) = c.game_state.get_mut("royal_oak_desk") {
-            state["venom_next"] = serde_json::Value::Null;
-        }
-    }
-}
-
-fn load_kg(world: &mut World, actor: Entity, skip: Option<Entity>) -> f64 {
-    crate::shop::held(world, actor)
-        .into_iter()
-        .filter(|(e, _)| Some(*e) != skip)
-        .filter_map(|(_, o)| {
-            world.get_resource::<EquipmentCatalog>().and_then(|c| {
-                c.0.iter()
-                    .find(|g| g.name.eq_ignore_ascii_case(&o.name))
-                    .map(|g| g.weight_kg)
+fn load_kg(glue: &Glue, actor: Entity, skip: Option<Entity>) -> f64 {
+    glue.held
+        .iter()
+        .filter(|(entity, _, carried)| carried.carrier == actor && Some(*entity) != skip)
+        .filter_map(|(_, name, _)| {
+            glue.catalog.as_ref().and_then(|catalog| {
+                catalog
+                    .0
+                    .iter()
+                    .find(|gear| gear.name.eq_ignore_ascii_case(&name.0))
+                    .map(|gear| gear.weight_kg)
             })
         })
         .sum()
 }
 
-fn persist(
-    world: &mut World,
-    actor: Entity,
-    soul: &SoulData,
-    skip: Option<Entity>,
-    dest: Option<Entity>,
-) -> Result<(), String> {
-    let mut character = world
-        .get::<Character>(actor)
-        .ok_or("Missing character.")?
-        .clone();
-    if let Some(dest) = dest {
-        character.last_room = room_loc(world, dest);
+fn equipped_token(glue: &Glue, actor: Entity, soul: &SoulData) -> Option<Entity> {
+    if soul.token.is_empty() {
+        return None;
     }
-    character.game_state.insert(
-        STATE.into(),
-        serde_json::to_value(soul).map_err(|e| e.to_string())?,
-    );
+    let ok = glue.catalog.as_ref().is_some_and(|catalog| {
+        catalog
+            .0
+            .iter()
+            .any(|gear| gear.kind == "token" && gear.name.eq_ignore_ascii_case(&soul.token))
+    });
+    if !ok {
+        return None;
+    }
+    glue.held
+        .iter()
+        .find(|(_, name, carried)| {
+            carried.carrier == actor && name.0.eq_ignore_ascii_case(&soul.token)
+        })
+        .map(|(entity, _, _)| entity)
+}
+
+fn find_room(glue: &Glue, loc: &RoomLocation) -> Option<Entity> {
+    glue.rooms.iter().find_map(|(entity, room)| {
+        (room.friendly_id == loc.room
+            && glue
+                .areas
+                .get(room.area)
+                .is_ok_and(|area| area.friendly_id == loc.area))
+        .then_some(entity)
+    })
+}
+
+fn respawn_room(glue: &Glue) -> Option<Entity> {
+    if let Some(loc) = glue
+        .policy
+        .as_ref()
+        .and_then(|policy| policy.respawn_room.clone())
+    {
+        if let Some(room) = find_room(glue, &loc) {
+            return Some(room);
+        }
+    }
+    glue.starting.as_ref().map(|room| room.0)
+}
+
+fn clear_live(glue: &mut Glue, actor: Entity) {
+    if let Some(battles) = glue.battles.as_mut() {
+        battles
+            .0
+            .retain(|battle| battle.player != actor && battle.npc != actor);
+    }
+    if let Some(resting) = glue.resting.as_mut() {
+        resting.0.retain(|(entity, _, _)| *entity != actor);
+    }
+    if let Some(walks) = glue.walks.as_mut() {
+        walks.drop_actor(actor);
+    }
+}
+
+fn clear_state_keys(character: &mut Character) {
+    for key in [
+        "combat_opponent",
+        "posture",
+        "posture_room",
+        "posture_display",
+        "action_restriction",
+        "action_restriction_allow_drop",
+    ] {
+        character.game_state.remove(key);
+    }
+    if let Some(state) = character.game_state.get_mut("royal_oak_desk") {
+        state["venom_next"] = serde_json::Value::Null;
+    }
+}
+
+fn write_soul_state(character: &mut Character, soul: &SoulData) {
+    if let Ok(value) = serde_json::to_value(soul) {
+        character.game_state.insert(STATE.into(), value);
+    }
     character.game_state.insert(
         "equipment_display".into(),
         serde_json::Value::String(equipment_display(soul)),
@@ -184,103 +167,101 @@ fn persist(
         character.game_state.remove("action_restriction");
         character.game_state.remove("action_restriction_allow_drop");
     }
-    let mut stored = StoredCharacter::from_components(
-        world.get::<GrimName>(actor).ok_or("Missing name")?,
-        world.get::<Actor>(actor).ok_or("Missing actor")?,
-        &character,
-    );
-    stored.inventory = crate::shop::held(world, actor)
-        .into_iter()
-        .filter(|(e, _)| Some(*e) != skip)
-        .map(|(_, o)| o)
-        .collect();
-    stored.inventory.sort_by(|a, b| a.name.cmp(&b.name));
-    crate::shop::persist(world, &stored).map_err(|e| format!("Could not save character: {e}."))?;
-    world.entity_mut(actor).insert((character, soul.clone()));
-    Ok(())
 }
 
-fn equipped_token(world: &mut World, actor: Entity, soul: &SoulData) -> Option<Entity> {
-    if soul.token.is_empty() {
-        return None;
-    }
-    let ok = world.get_resource::<EquipmentCatalog>().is_some_and(|c| {
-        c.0.iter()
-            .any(|g| g.kind == "token" && g.name.eq_ignore_ascii_case(&soul.token))
-    });
-    if !ok {
-        return None;
-    }
-    crate::shop::held(world, actor)
-        .into_iter()
-        .find(|(_, o)| o.name.eq_ignore_ascii_case(&soul.token))
-        .map(|(e, _)| e)
-}
-
-fn actor_name(world: &World, actor: Entity) -> String {
-    world
-        .get::<GrimName>(actor)
-        .map(|n| n.0.clone())
-        .unwrap_or_else(|| "player".into())
-}
-
-fn token_save(world: &mut World, actor: Entity, origin: Entity, token_entity: Entity) {
-    let Some(med) = med_room(world) else { return };
-    let Some(mut soul) = world.get::<SoulData>(actor).cloned() else {
+fn on_attempt_death(mut attempt: On<AttemptPlayerDeath>, glue: Glue) {
+    let actor = attempt.actor;
+    let Ok(soul) = glue.souls.get(actor) else {
         return;
     };
-    let injury = soul.injury;
-    let name = actor_name(world, actor);
-    soul.token.clear();
+    let Some(token_entity) = equipped_token(&glue, actor, soul) else {
+        return;
+    };
+    let Some(med) = respawn_room(&glue) else {
+        return;
+    };
+    let origin = attempt.origin_room;
+    let name = glue
+        .names
+        .get(actor)
+        .map(|name| name.0.clone())
+        .unwrap_or_else(|_| "player".into());
+    let announcement = origin
+        .filter(|room| *room != med)
+        .map(|_| format!("{name}'s resurrection token flashes and teleports their body away."));
+    attempt.event_mut().outcome = DeathOutcome::AutoRevive {
+        target_room: Some(med),
+        consumed_item: Some(token_entity),
+        message: "{YYour Phoenix Resurrection Token flares with blinding light as you fall!{x\nYour corpse is teleported to the Royal Oak Med Room, the med-bay restores you completely, and the spent token crumbles to ash.".into(),
+        room_announcement: announcement,
+    };
+}
+
+fn on_prepare_death(mut prep: On<PreparePlayerDeath>, glue: Glue) {
+    let Ok(soul) = glue.souls.get(prep.actor) else {
+        return;
+    };
+    let character = &mut prep.event_mut().character;
+    clear_state_keys(character);
+    write_soul_state(character, soul);
+}
+
+fn on_prepare_revive(mut prep: On<PreparePlayerRevive>, glue: Glue) {
+    let actor = prep.actor;
+    let Ok(soul) = glue.souls.get(actor) else {
+        return;
+    };
+    let mut soul = soul.clone();
+    let skip = prep.consumed_item;
+    if prep.auto_revived {
+        soul.token.clear();
+    }
     soul.reset_conditions();
-    soul.load_kg = load_kg(world, actor, Some(token_entity));
-    if persist(world, actor, &soul, Some(token_entity), Some(med)).is_err() {
-        error!("Token resurrection save failed for {actor:?}");
-        return;
-    }
-    place_live(world, actor, med);
-    world.despawn(token_entity);
-    spawn_player_corpse(world, &name, injury, med);
-    if origin != med {
-        announce_others(
-            world,
-            origin,
-            actor,
-            format!("{name}'s resurrection token flashes and teleports their body away."),
-        );
-    }
-    reply(world, actor, "{YYour Phoenix Resurrection Token flares with blinding light as you fall!{x\nYour corpse is teleported to the Royal Oak Med Room, the med-bay restores you completely, and the spent token crumbles to ash.");
-    look(world, actor, med);
+    soul.load_kg = load_kg(&glue, actor, skip);
+    let character = &mut prep.event_mut().character;
+    clear_state_keys(character);
+    write_soul_state(character, &soul);
 }
 
-fn void_death(world: &mut World, actor: Entity, origin: Entity) {
-    let Some(soul) = world.get::<SoulData>(actor).cloned() else {
-        return;
-    };
-    let name = actor_name(world, actor);
-    let void = find_room(world, "savsoul", "death");
-    if persist(world, actor, &soul, None, void).is_err() {
-        error!("Void death save failed for {actor:?}");
-        return;
-    }
-    if origin != Entity::PLACEHOLDER {
-        spawn_player_corpse(world, &name, soul.injury, origin);
-        announce_others(world, origin, actor, format!("{name} has died."));
-    }
-    if let Some(void) = void {
-        place_live(world, actor, void);
-        let now = world
-            .get_resource::<Time>()
-            .map(|t| t.elapsed_secs_f64())
-            .unwrap_or(0.0);
-        if let Some(mut whispers) = world.get_resource_mut::<DeathWhispers>() {
-            whispers.0.insert(actor, now + 15.0);
+fn on_revived(revived: On<PlayerRevived>, mut glue: Glue) {
+    let actor = revived.actor;
+    if let Ok(character) = glue.characters.get(actor) {
+        if let Some(saved) = character.game_state.get(STATE).cloned() {
+            if let Ok(soul) = serde_json::from_value(saved) {
+                if let Ok(mut live) = glue.souls.get_mut(actor) {
+                    *live = soul;
+                }
+            }
         }
-        reply(world, actor, VOID_MSG);
-        look(world, actor, void);
-    } else {
-        reply(world, actor, VOID_MSG);
     }
+    clear_live(&mut glue, actor);
+}
+
+fn on_died(died: On<PlayerDied>, mut glue: Glue) {
+    if died.auto_revived {
+        return;
+    }
+    let actor = died.actor;
+    if let Ok(soul) = glue.souls.get(actor) {
+        let soul = soul.clone();
+        if let Ok(mut character) = glue.characters.get_mut(actor) {
+            write_soul_state(&mut character, &soul);
+        }
+    }
+    if let Ok(mut character) = glue.characters.get_mut(actor) {
+        for key in [
+            "combat_opponent",
+            "posture",
+            "posture_room",
+            "posture_display",
+        ] {
+            character.game_state.remove(key);
+        }
+        if let Some(state) = character.game_state.get_mut("royal_oak_desk") {
+            state["venom_next"] = serde_json::Value::Null;
+        }
+    }
+    clear_live(&mut glue, actor);
 }
 
 pub(crate) fn on_player_death(world: &mut World, actor: Entity) {
@@ -290,103 +271,42 @@ pub(crate) fn on_player_death(world: &mut World, actor: Entity) {
     let Some(soul) = world.get::<SoulData>(actor).cloned() else {
         return;
     };
-    if !soul.injury.is_dead() || in_slug(world, actor, "savsoul", "death") {
+    if !soul.injury.is_dead() || grim::death::in_death_room(world, actor) {
         return;
     }
-    let origin = world
-        .get::<InRoom>(actor)
-        .map(|r| r.room)
-        .unwrap_or(Entity::PLACEHOLDER);
-    clear_downed(world, actor);
-    if let Some(token_entity) = equipped_token(world, actor, &soul) {
-        token_save(world, actor, origin, token_entity);
+    let kind = if soul.injury == InjuryCondition::Dead {
+        "corpse"
     } else {
-        void_death(world, actor, origin);
-    }
+        "remains"
+    };
+    grim::death::trigger_death(world, actor, kind);
 }
 
 pub(super) fn tick(world: &mut World) {
     let dead: Vec<_> = world
         .query_filtered::<(Entity, &SoulData), With<Player>>()
         .iter(world)
-        .filter(|(_, s)| s.injury.is_dead())
-        .map(|(e, _)| e)
+        .filter(|(_, soul)| soul.injury.is_dead())
+        .map(|(entity, _)| entity)
         .collect();
     for actor in dead {
-        if !in_slug(world, actor, "savsoul", "death") {
+        if !grim::death::in_death_room(world, actor) {
             on_player_death(world, actor);
         }
     }
-    let now = world
-        .get_resource::<Time>()
-        .map(|t| t.elapsed_secs_f64())
-        .unwrap_or(0.0);
-    let in_void: Vec<_> = world
-        .query_filtered::<Entity, With<Player>>()
-        .iter(world)
-        .filter(|e| in_slug(world, *e, "savsoul", "death"))
-        .collect();
-    for actor in in_void {
-        if let Some(mut whispers) = world.get_resource_mut::<DeathWhispers>() {
-            whispers.0.entry(actor).or_insert(now + 15.0);
-        }
-    }
-    let waiting: Vec<_> = world
-        .get_resource::<DeathWhispers>()
-        .map(|w| w.0.iter().map(|(e, t)| (*e, *t)).collect())
-        .unwrap_or_default();
-    let mut next = HashMap::new();
-    for (actor, due) in waiting {
-        if world.get::<Player>(actor).is_none() || !in_slug(world, actor, "savsoul", "death") {
-            continue;
-        }
-        if now >= due {
-            reply(world, actor, WHISPER);
-            next.insert(actor, now + 15.0);
-        } else {
-            next.insert(actor, due);
-        }
-    }
-    if let Some(mut whispers) = world.get_resource_mut::<DeathWhispers>() {
-        whispers.0 = next;
-    }
+    grim::death::tick_whispers(world);
 }
 
 pub(super) fn regenerate(world: &mut World, actor: Entity) -> Result<(), String> {
-    let mut soul = world
+    let soul = world
         .get::<SoulData>(actor)
-        .ok_or("Your Savage Soul record could not be loaded.")?
-        .clone();
-    if !soul.injury.is_dead() && !in_slug(world, actor, "savsoul", "death") {
+        .ok_or("Your Savage Soul record could not be loaded.")?;
+    if !soul.injury.is_dead() && !grim::death::in_death_room(world, actor) {
         return Err("You can only regenerate after death.".into());
     }
-    soul.reset_conditions();
-    clear_downed(world, actor);
-    let med = med_room(world).ok_or("Royal Oak Med Room is missing.")?;
-    persist(world, actor, &soul, None, Some(med))?;
-    place_live(world, actor, med);
-    if let Some(mut whispers) = world.get_resource_mut::<DeathWhispers>() {
-        whispers.0.remove(&actor);
-    }
-    reply(world, actor, "With a great rush of matter and energy, you rematerialize into a corporeal state, and find yourself in the Royal Oak Med Room.");
-    look(world, actor, med);
-    Ok(())
+    grim::death::regenerate(world, actor, true)
 }
+
 pub(super) fn return_if_void(world: &mut World, target: Entity) {
-    if world.get::<Player>(target).is_none() || !in_slug(world, target, "savsoul", "death") {
-        return;
-    }
-    let Some(med) = med_room(world) else { return };
-    let Some(soul) = world.get::<SoulData>(target).cloned() else {
-        return;
-    };
-    if persist(world, target, &soul, None, Some(med)).is_err() {
-        error!("Void soulheal save failed for {target:?}");
-        return;
-    }
-    place_live(world, target, med);
-    look(world, target, med);
-    if let Some(mut whispers) = world.get_resource_mut::<DeathWhispers>() {
-        whispers.0.remove(&target);
-    }
+    grim::death::return_from_void(world, target);
 }
