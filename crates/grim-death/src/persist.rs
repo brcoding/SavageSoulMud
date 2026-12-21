@@ -69,31 +69,42 @@ pub(crate) fn announce_others(world: &mut World, room: Entity, actor: Entity, te
     }
 }
 
-pub(crate) fn spawn_corpse(world: &mut World, actor: Entity, kind: &str, room: Entity) {
-    let name = actor_name(world, actor);
+pub(crate) fn spawn_corpse(world: &mut World, actor: Entity, kind: &str, room: Entity) -> Entity {
+    let hidden = world
+        .get::<Character>(actor)
+        .is_some_and(Character::is_hidden);
+    let name = if hidden {
+        "someone".into()
+    } else {
+        actor_name(world, actor)
+    };
     let mut keywords = vec![
         "corpse".into(),
         "body".into(),
         "remains".into(),
         "player_corpse".into(),
-        name.to_lowercase(),
     ];
+    if !hidden {
+        keywords.push(name.to_lowercase());
+    }
     keywords.sort();
     keywords.dedup();
     let condition = world
         .get_resource::<DeathPolicy>()
         .map(|policy| (policy.corpse_condition)(world))
         .unwrap_or_default();
-    world.spawn((
-        Object,
-        PlayerCorpse,
-        condition,
-        GrimName(format!("{kind} of {name}")),
-        Keywords(keywords),
-        Description(vec![format!("The {kind} of {name}.")]),
-        RoomDescription(format!("The {kind} of {name} lies here.")),
-        InRoom { room },
-    ));
+    world
+        .spawn((
+            Object,
+            PlayerCorpse,
+            condition,
+            GrimName(format!("{kind} of {name}")),
+            Keywords(keywords),
+            Description(vec![format!("The {kind} of {name}.")]),
+            RoomDescription(format!("The {kind} of {name} lies here.")),
+            InRoom { room },
+        ))
+        .id()
 }
 
 pub(crate) fn persist_character(

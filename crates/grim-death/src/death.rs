@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 use grim_actor::{Character, InRoom, Player};
-use grim_core::components::{ItemCondition, Name as GrimName};
+use grim_core::components::ItemCondition;
 use grim_world::{Area, Room, RoomLocation, StartingRoom};
 
 use crate::persist::{
@@ -151,16 +151,6 @@ fn death_room_entity(world: &mut World) -> Option<Entity> {
     find_room(world, &loc)
 }
 
-fn last_corpse(world: &mut World, room: Entity, name: &str) -> Option<Entity> {
-    let needle = format!("of {name}");
-    world
-        .query_filtered::<(Entity, &GrimName, &InRoom), With<PlayerCorpse>>()
-        .iter(world)
-        .filter(|(_, n, placed)| placed.room == room && n.0.ends_with(&needle))
-        .map(|(entity, _, _)| entity)
-        .last()
-}
-
 /// Start player death. Observers may rewrite [`AttemptPlayerDeath::outcome`].
 pub fn trigger_death(world: &mut World, actor: Entity, corpse_kind: impl Into<String>) {
     if world.get::<Player>(actor).is_none() || in_death_room(world, actor) {
@@ -228,9 +218,10 @@ fn auto_revive(world: &mut World, attempt: AttemptPlayerDeath) {
         return;
     }
     world.entity_mut(actor).insert(prep.character);
+    let mut corpse = None;
     if let Some(dest) = dest {
         place_live(world, actor, dest);
-        spawn_corpse(world, actor, &attempt.corpse_kind, dest);
+        corpse = Some(spawn_corpse(world, actor, &attempt.corpse_kind, dest));
     }
     if let Some(item) = consumed_item {
         world.despawn(item);
@@ -246,7 +237,6 @@ fn auto_revive(world: &mut World, attempt: AttemptPlayerDeath) {
         actor,
         auto_revived: true,
     });
-    let corpse = dest.and_then(|room| last_corpse(world, room, &actor_name(world, actor)));
     world.trigger(PlayerDied {
         actor,
         origin_room: attempt.origin_room,
@@ -257,6 +247,17 @@ fn auto_revive(world: &mut World, attempt: AttemptPlayerDeath) {
 
 fn send_to_void(world: &mut World, actor: Entity, origin_room: Option<Entity>, corpse_kind: &str) {
     let policy = policy_clone(world);
+    let void = if policy.death_room.is_some() {
+        match death_room_entity(world) {
+            Some(room) => Some(room),
+            None => {
+                error!("Configured death room is missing from the world.");
+                return;
+            }
+        }
+    } else {
+        None
+    };
     let Some(mut character) = clone_character(world, actor) else {
         return;
     };
@@ -272,11 +273,10 @@ fn send_to_void(world: &mut World, actor: Entity, origin_room: Option<Entity>, c
     let name = actor_name(world, actor);
     let mut corpse = None;
     if let Some(origin) = origin_room {
-        spawn_corpse(world, actor, corpse_kind, origin);
-        corpse = last_corpse(world, origin, &name);
+        corpse = Some(spawn_corpse(world, actor, corpse_kind, origin));
         announce_others(world, origin, actor, format!("{name} has died."));
     }
-    if let Some(void) = death_room_entity(world) {
+    if let Some(void) = void {
         place_live(world, actor, void);
         insert_whisper(world, actor);
         reply(world, actor, policy.void_message);
@@ -326,22 +326,17 @@ pub fn regenerate(
 }
 
 /// Staff return from the death room without a regenerate reply.
-pub fn return_from_void(world: &mut World, target: Entity) {
+pub fn return_from_void(world: &mut World, target: Entity) -> Result<(), String> {
     if world.get::<Player>(target).is_none() || !in_death_room(world, target) {
-        return;
+        return Ok(());
     }
-    let Some(dest) = respawn_room(world) else {
-        return;
-    };
-    let Some(mut character) = clone_character(world, target) else {
-        return;
-    };
+    let dest = respawn_room(world).ok_or("Respawn room is missing.")?;
+    let mut character = clone_character(world, target).ok_or("Missing character.")?;
     character.last_room = room_loc(world, dest);
-    if !persist_or_log(world, target, &character, None) {
-        return;
-    }
+    persist_character(world, target, &character, None)?;
     world.entity_mut(target).insert(character);
     place_live(world, target, dest);
     clear_whisper(world, target);
     look(world, target, dest);
+    Ok(())
 }

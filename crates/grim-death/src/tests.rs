@@ -3,9 +3,9 @@
 use super::*;
 use bevy::prelude::*;
 use chrono::Utc;
-use grim_actor::{Actor, Character, InRoom, Player, StoredCharacter};
+use grim_actor::{Actor, Character, InRoom, Player, Role, StoredCharacter};
 use grim_core::character::Gender;
-use grim_core::components::Name as GrimName;
+use grim_core::components::{Description, Keywords, Name as GrimName, RoomDescription};
 use grim_core::events::InfoMessage;
 use grim_core::id::GrimId;
 use grim_object::{CarriedBy, Object};
@@ -320,4 +320,90 @@ fn whisper_resumes_after_reboot_seed() {
     assert!(infos(&setup.app, setup.actor)
         .iter()
         .any(|t| t.contains("whisper")));
+}
+
+#[test]
+fn missing_death_room_aborts_before_persist() {
+    let mut setup = setup();
+    setup
+        .app
+        .world_mut()
+        .resource_mut::<DeathPolicy>()
+        .death_room = Some(loc("test", "missing"));
+    let before = setup
+        .app
+        .world()
+        .get::<Character>(setup.actor)
+        .unwrap()
+        .clone();
+    trigger_death(setup.app.world_mut(), setup.actor, "corpse");
+    assert_eq!(
+        setup.app.world().get::<InRoom>(setup.actor).unwrap().room,
+        setup.origin
+    );
+    assert_eq!(corpses_in(setup.app.world_mut(), setup.origin), 0);
+    let after = setup.app.world().get::<Character>(setup.actor).unwrap();
+    assert_eq!(after.last_room, before.last_room);
+    assert!(!setup.dir.join("characters").join("Mortal.json").exists());
+}
+
+#[test]
+fn return_from_void_persist_failure_stays_in_void() {
+    let mut setup = setup();
+    trigger_death(setup.app.world_mut(), setup.actor, "corpse");
+    let before = setup
+        .app
+        .world()
+        .get::<Character>(setup.actor)
+        .unwrap()
+        .clone();
+    let blocker = setup.dir.join("characters");
+    let _ = std::fs::remove_dir_all(&blocker);
+    std::fs::write(&blocker, b"nope").unwrap();
+    assert!(return_from_void(setup.app.world_mut(), setup.actor).is_err());
+    assert_eq!(
+        setup.app.world().get::<InRoom>(setup.actor).unwrap().room,
+        setup.void
+    );
+    let after = setup.app.world().get::<Character>(setup.actor).unwrap();
+    assert_eq!(after.last_room, before.last_room);
+}
+
+#[derive(Resource, Default)]
+struct DiedCorpse(Option<Entity>);
+
+fn on_died(died: On<PlayerDied>, mut rec: ResMut<DiedCorpse>) {
+    rec.0 = died.corpse;
+}
+
+#[test]
+fn hidden_corpse_omits_character_name() {
+    let mut setup = setup();
+    setup
+        .app
+        .world_mut()
+        .get_mut::<Character>(setup.actor)
+        .unwrap()
+        .roles
+        .push(Role::Tester);
+    setup.app.init_resource::<DiedCorpse>();
+    setup.app.add_observer(on_died);
+    trigger_death(setup.app.world_mut(), setup.actor, "corpse");
+    let corpse = setup
+        .app
+        .world()
+        .resource::<DiedCorpse>()
+        .0
+        .expect("PlayerDied.corpse");
+    let world = setup.app.world();
+    let name = &world.get::<GrimName>(corpse).unwrap().0;
+    let desc = world.get::<Description>(corpse).unwrap().0.join(" ");
+    let room = &world.get::<RoomDescription>(corpse).unwrap().0;
+    let keys = &world.get::<Keywords>(corpse).unwrap().0;
+    for text in [name.as_str(), desc.as_str(), room.as_str()] {
+        assert!(!text.to_lowercase().contains("mortal"), "{text}");
+        assert!(text.to_lowercase().contains("someone"), "{text}");
+    }
+    assert!(!keys.iter().any(|k| k.eq_ignore_ascii_case("mortal")));
+    assert!(world.get::<PlayerCorpse>(corpse).is_some());
 }

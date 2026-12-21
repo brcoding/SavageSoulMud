@@ -312,3 +312,40 @@ fn live_combat_death_with_token_saves_without_panic() {
     mud.send(s, "score").assert_contains("Uninjured");
     mud.send(s, "equipment").assert_contains("Token: none");
 }
+
+#[test]
+fn revive_helpless_allows_drop_dead_does_not() {
+    let mut mud = Mud::with_savage_soul();
+    let s = enter(&mut mud, "load@example.com", "Laden");
+    mud.edit_character("Laden", |c| {
+        c.credits = 20000;
+        c.roles.push(grim::Role::Admin);
+    });
+    mud.send(s, "east").assert_contains("Medical Center Hub");
+    let _ = mud.send(s, "buy token");
+    mud.send(s, "wear token")
+        .assert_contains("You wear Phoenix Resurrection Token");
+    mud.send(s, "createitem 2 Heavy Armor")
+        .assert_contains("Created 2x Heavy Armor");
+    kill(&mut mud, "Laden");
+    let _ = mud.recv(s);
+    mud.send(s, "look").assert_contains("Royal Oak Med Room");
+    let revived = mud.saved_character("Laden");
+    assert_eq!(
+        revived.game_state["action_restriction_allow_drop"],
+        serde_json::json!(true)
+    );
+    mud.send(s, "drop armor")
+        .assert_contains("You drop Heavy Armor");
+
+    let mut mud = Mud::with_savage_soul();
+    let s = enter(&mut mud, "still@example.com", "Fallen");
+    kill(&mut mud, "Fallen");
+    let _ = mud.recv(s);
+    mud.send(s, "look").assert_contains("Off the Mortal Coil");
+    let dead = mud.saved_character("Fallen");
+    assert_eq!(
+        dead.game_state["action_restriction_allow_drop"],
+        serde_json::json!(false)
+    );
+}

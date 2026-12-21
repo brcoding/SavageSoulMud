@@ -159,14 +159,19 @@ fn write_soul_state(character: &mut Character, soul: &SoulData) {
                 "You cannot act while incapacitated or helpless from your load.".into(),
             ),
         );
-        character.game_state.insert(
-            "action_restriction_allow_drop".into(),
-            serde_json::Value::Bool(false),
-        );
     } else {
         character.game_state.remove("action_restriction");
-        character.game_state.remove("action_restriction_allow_drop");
     }
+    character.game_state.insert(
+        "action_restriction_allow_drop".into(),
+        serde_json::Value::Bool(
+            soul.is_helpless()
+                && !soul.stunned
+                && !soul.unconscious
+                && !soul.comatose
+                && !soul.injury.is_dead(),
+        ),
+    );
 }
 
 fn on_attempt_death(mut attempt: On<AttemptPlayerDeath>, glue: Glue) {
@@ -307,6 +312,6 @@ pub(super) fn regenerate(world: &mut World, actor: Entity) -> Result<(), String>
     grim::death::regenerate(world, actor, true)
 }
 
-pub(super) fn return_if_void(world: &mut World, target: Entity) {
-    grim::death::return_from_void(world, target);
+pub(super) fn return_if_void(world: &mut World, target: Entity) -> Result<(), String> {
+    grim::death::return_from_void(world, target)
 }

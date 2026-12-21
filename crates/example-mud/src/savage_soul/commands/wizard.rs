@@ -67,7 +67,11 @@ fn restore_or_xp(world: &mut World, actor: Entity, verb: &str, arg: &str) -> Res
     }
     commit(world, target, soul, None)?;
     if verb == "soulheal" {
-        super::super::death::return_if_void(world, target);
+        if let Err(e) = super::super::death::return_if_void(world, target) {
+            return Err(format!(
+                "Conditions restored and saved, but returning from the death room failed: {e}"
+            ));
+        }
     }
     if verb == "soulheal" && world.get::<Creature>(target).is_some() {
         let name = world

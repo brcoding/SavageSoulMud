@@ -1384,3 +1384,15 @@ fn replacement_slip_leaves_another_players_floor_slip() {
         .assert_contains("You pick up")
         .assert_contains("battered work slip");
 }
+
+#[test]
+fn milestones_status_uses_single_brace_color_codes() {
+    let mut mud = Mud::with_savage_soul();
+    let s = login(&mut mud, "marks@example.com", "Marks");
+    let out = mud.send(s, "milestones");
+    out.assert_contains("{yHUB Milestone Console{x")
+        .assert_contains("{bFoundry Concourse{x")
+        .assert_excludes("{{y")
+        .assert_excludes("{{b")
+        .assert_excludes("{{x");
+}

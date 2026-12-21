@@ -55,7 +55,7 @@ pub(super) fn status(world: &mut World, actor: Entity) -> Result<(), String> {
         ));
     }
     text.push_str(
-        "\nVisit the {{yHUB Milestone Console{{x in {{bFoundry Concourse{{x and run deliver when ready.",
+        "\nVisit the {yHUB Milestone Console{x in {bFoundry Concourse{x and run deliver when ready.",
     );
     if (tier as usize) < foundry.tiers.len() {
         text.push_str(&super::quest::location_block(
