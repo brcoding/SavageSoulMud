@@ -28,6 +28,8 @@ const GAME_WORDS: &[&str] = &[
     "task",
     "soulheal",
     "awardxp",
+    "awardcredits",
+    "createitem",
     "exchange",
     "drink",
     "eat",
@@ -345,5 +347,24 @@ mod tests {
         assert!(
             matches!(registry.resolve("inventory", ""), Some(Command::SavageSoul { verb, .. }) if verb == "inventory")
         );
+    }
+
+    #[test]
+    fn wizard_credit_and_item_commands_keep_engine_prefixes() {
+        let mut app = App::new();
+        app.add_plugins(grim::GrimHeadlessPlugins);
+        register(&mut app);
+        let registry = app.world().resource::<CommandRegistry<Command>>();
+        assert!(
+            matches!(registry.resolve("awardcredits", "self 1"), Some(Command::SavageSoul { verb, .. }) if verb == "awardcredits")
+        );
+        assert!(
+            matches!(registry.resolve("createitem", "list"), Some(Command::SavageSoul { verb, .. }) if verb == "createitem")
+        );
+        assert_eq!(registry.resolve("a", ""), Some(Command::Areas));
+        assert!(matches!(
+            registry.resolve("c", ""),
+            Some(cmd) if !matches!(cmd, Command::SavageSoul { .. })
+        ));
     }
 }

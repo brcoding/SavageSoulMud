@@ -37,7 +37,7 @@ Player-facing verbs and where to find their handlers.
 | `grapevine` / `gv` | `src/grapevine/commands.rs` | Wizard-only Grapevine status, subscriptions, channel chat, tells, games/players, history and credential reload. |
 | `score`, `train`, `pecs`, `learn`, `wield`, `wear`, `attack`, `kill`, `stop`, `defend`, `rest`, `recover`, `task`, `exchange` | `savage_soul::run_command` (`src/savage_soul/commands.rs`) | Savage Soul character and combat actions. |
 | `remove` | `savage_soul::run_command` (`src/savage_soul/commands.rs`) | Unequip an item. |
-| `soulheal`, `awardxp` | `savage_soul::wizard_command` (`src/savage_soul/commands/display.rs`) | Wizard-only healing and XP grants. |
+| `soulheal`, `awardxp`, `awardcredits`, `createitem` | `savage_soul::wizard_command` (`src/savage_soul/commands/wizard.rs`) | Wizard-only healing, XP/credit grants, and item creation. |
 | `creator`, `rebuild`, `respec`, `races`, `race`, `buyoff` | `creator::command` (`src/creator/commands.rs`) | Preview and commit med-bay character changes. |
 | `list`, `credits`, `buy`, `sell` | `shop::handle_shop` (`src/shop.rs`) | Shop transactions. |
 | `help` | `help::answer_help` (`src/help.rs`) | General and command help. |

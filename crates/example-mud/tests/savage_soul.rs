@@ -96,3 +96,91 @@ fn leadership_combat_and_wizard_recovery_use_persistent_conditions() {
         .assert_contains("XP awarded and saved");
     mud.send(s, "score").assert_contains("700 total");
 }
+
+fn enter(mud: &mut Mud, email: &str, name: &str) -> harness::Session {
+    let (s, _) = mud.connect();
+    for line in [email, "y", "secretpw", "c", name, "1", "human", ""] {
+        let _ = mud.send(s, line);
+    }
+    s
+}
+
+#[test]
+fn non_wizard_cannot_award_credits_or_create_items() {
+    let mut mud = Mud::with_savage_soul();
+    let s = enter(&mut mud, "mortal@example.com", "Mortal");
+    let before = mud.saved_character("Mortal");
+    mud.send(s, "awardcredits self 500")
+        .assert_contains("That command requires wizard privileges.");
+    mud.send(s, "createitem Combat Knife")
+        .assert_contains("That command requires wizard privileges.");
+    let after = mud.saved_character("Mortal");
+    assert_eq!(after.credits, before.credits);
+    assert_eq!(after.inventory.len(), before.inventory.len());
+    mud.send(s, "credits")
+        .assert_contains(&format!("{}", before.credits));
+}
+
+#[test]
+fn wizard_awardcredits_and_createitem_persist() {
+    let mut mud = Mud::with_savage_soul();
+    let wiz = enter(&mut mud, "wiz@example.com", "Wizard");
+    let other = enter(&mut mud, "ally@example.com", "Ally");
+    mud.edit_character("Wizard", |c| c.roles.push(grim::Role::Admin));
+    mud.send(wiz, "awardcredits self 500")
+        .assert_contains("Credits awarded and saved")
+        .assert_contains("1500 credits");
+    mud.send(wiz, "credits").assert_contains("1500");
+    assert_eq!(mud.saved_character("Wizard").credits, 1500);
+    mud.send(wiz, "awardcredits Ally 250")
+        .assert_contains("Ally now has 1250 credits");
+    mud.recv(other)
+        .assert_contains("A wizard awards you 250 credits")
+        .assert_contains("1250 credits");
+    assert_eq!(mud.saved_character("Ally").credits, 1250);
+    mud.send(wiz, "createitem Combat Knife")
+        .assert_contains("Created 1x Combat Knife for Wizard and saved.");
+    mud.send(wiz, "wield Combat Knife")
+        .assert_contains("You wield Combat Knife");
+    assert!(mud
+        .saved_character("Wizard")
+        .inventory
+        .iter()
+        .any(|o| o.name == "Combat Knife"));
+    mud.send(wiz, "createitem 3 iron-ingot")
+        .assert_contains("Created 3x iron ingot for Wizard and saved.");
+    let ingots: Vec<_> = mud
+        .saved_character("Wizard")
+        .inventory
+        .into_iter()
+        .filter(|o| o.name == "iron ingot")
+        .collect();
+    assert_eq!(ingots.len(), 3);
+    assert!(ingots
+        .iter()
+        .all(|o| o.keywords.iter().any(|k| k == "craft:iron-ingot")));
+    mud.send(wiz, "createitem Phoenix Resurrection Token")
+        .assert_contains("Created 1x Phoenix Resurrection Token for Wizard and saved.");
+    mud.send(wiz, "wear Phoenix Resurrection Token")
+        .assert_contains("You wear Phoenix Resurrection Token");
+    mud.send(wiz, "createitem to Ally Pocket Knife")
+        .assert_contains("Created 1x Pocket Knife for Ally and saved.");
+    mud.recv(other)
+        .assert_contains("A wizard creates 1x Pocket Knife in your pack.");
+    assert!(mud
+        .saved_character("Ally")
+        .inventory
+        .iter()
+        .any(|o| o.name == "Pocket Knife"));
+    mud.send(wiz, "createitem custom Golden Key | A heavy brass key.")
+        .assert_contains("Created 1x Golden Key for Wizard and saved.");
+    let key = mud
+        .saved_character("Wizard")
+        .inventory
+        .into_iter()
+        .find(|o| o.name == "Golden Key")
+        .expect("golden key");
+    assert_eq!(key.description, vec!["A heavy brass key."]);
+    mud.send(wiz, "createitem list token")
+        .assert_contains("Phoenix Resurrection Token");
+}

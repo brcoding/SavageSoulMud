@@ -638,6 +638,22 @@
     "file": "awardxp.md"
   },
   {
+    "id": "awardcredits",
+    "title": "Granting credits",
+    "category": "Wizard",
+    "aliases": [],
+    "wizard": true,
+    "file": "awardcredits.md"
+  },
+  {
+    "id": "createitem",
+    "title": "Creating items",
+    "category": "Wizard",
+    "aliases": [],
+    "wizard": true,
+    "file": "createitem.md"
+  },
+  {
     "id": "goto",
     "title": "Wizard teleport",
     "category": "Wizard",

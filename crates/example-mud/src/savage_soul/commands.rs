@@ -3,9 +3,11 @@
 use super::*;
 mod display;
 mod equip;
+mod wizard;
 pub(crate) use display::equipment_display;
-pub(super) use display::{get_from, score, wizard_command};
+pub(super) use display::{get_from, score};
 use equip::{equip_item, remove_item};
+pub(super) use wizard::wizard_command;
 
 pub(super) fn handle_commands(world: &mut World, mut cursor: Local<MessageCursor<EngineCommand>>) {
     let inputs: Vec<_> = cursor
@@ -328,7 +330,9 @@ fn dispatch_immediate(
             combat_end(world, actor, "You stop attacking.", 0);
             return Ok(true);
         }
-        "soulheal" | "awardxp" => return (wizard_command(world, actor, verb, arg)).map(|_| true),
+        "soulheal" | "awardxp" | "awardcredits" | "createitem" => {
+            return (wizard_command(world, actor, verb, arg)).map(|_| true)
+        }
         "recover" => return (recover_stun(world, actor, soul.clone())).map(|_| true),
         "regenerate" => return super::death::regenerate(world, actor).map(|_| true),
         _ => {}
