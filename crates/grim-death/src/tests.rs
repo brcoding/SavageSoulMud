@@ -1,13 +1,13 @@
 //! Engine death tests with no game-specific types.
 
 use super::*;
-use crate::death::MissingDeathRoomNoticed;
+use crate::death::{DeathRetryAt, MissingDeathRoomNoticed};
 use bevy::prelude::*;
 use chrono::Utc;
 use grim_actor::{Actor, Character, InRoom, Player, Role, StoredCharacter};
 use grim_core::character::Gender;
 use grim_core::components::{Description, Keywords, Name as GrimName, RoomDescription};
-use grim_core::events::InfoMessage;
+use grim_core::events::{InfoMessage, LookRoom};
 use grim_core::id::GrimId;
 use grim_object::{CarriedBy, Object};
 use grim_persistence::PersistenceConfig;
@@ -133,6 +133,24 @@ fn infos(app: &App, actor: Entity) -> Vec<String> {
         .filter(|m| m.target == actor)
         .map(|m| m.text.clone())
         .collect()
+}
+
+const SAVE_RETRY_NOTICE: &str =
+    "Death transition could not be saved yet. Retrying shortly, or type 'regenerate' once saving recovers.";
+
+fn save_retry_notices(app: &App, actor: Entity) -> usize {
+    infos(app, actor)
+        .iter()
+        .filter(|t| t.as_str() == SAVE_RETRY_NOTICE)
+        .count()
+}
+
+fn look_rooms(app: &App, actor: Entity) -> usize {
+    let Some(messages) = app.world().get_resource::<Messages<LookRoom>>() else {
+        return 0;
+    };
+    let mut cursor = messages.get_cursor();
+    cursor.read(messages).filter(|m| m.target == actor).count()
 }
 
 fn saved(dir: &Path, name: &str) -> StoredCharacter {
@@ -263,6 +281,15 @@ fn auto_revive_persist_failure_keeps_token_and_room() {
     let after = setup.app.world().get::<Character>(setup.actor).unwrap();
     assert_eq!(after.last_room, before.last_room);
     assert_eq!(after.game_state, before.game_state);
+    assert_eq!(save_retry_notices(&setup.app, setup.actor), 1);
+    assert!(setup.app.world().get::<DeathRetryAt>(setup.actor).is_some());
+    trigger_death(setup.app.world_mut(), setup.actor, "corpse");
+    assert_eq!(save_retry_notices(&setup.app, setup.actor), 1);
+    assert!(setup.app.world().get_entity(item).is_ok());
+    assert_eq!(
+        setup.app.world().get::<InRoom>(setup.actor).unwrap().room,
+        setup.origin
+    );
 }
 
 #[test]
@@ -475,4 +502,82 @@ fn hidden_corpse_omits_character_name() {
     }
     assert!(!keys.iter().any(|k| k.eq_ignore_ascii_case("mortal")));
     assert!(world.get::<PlayerCorpse>(corpse).is_some());
+}
+
+#[test]
+fn linkdead_void_return_persists_last_room() {
+    let mut setup = setup();
+    {
+        let world = setup.app.world_mut();
+        world.entity_mut(setup.actor).remove::<Player>();
+        world.get_mut::<InRoom>(setup.actor).unwrap().room = setup.void;
+        world.get_mut::<Character>(setup.actor).unwrap().last_room = Some(loc("test", "void"));
+    }
+    let planned = plan_void_return(setup.app.world_mut(), setup.actor).unwrap();
+    assert_eq!(planned.as_ref().map(|(dest, _)| *dest), Some(setup.dest));
+    return_from_void(setup.app.world_mut(), setup.actor).unwrap();
+    assert_eq!(
+        setup.app.world().get::<InRoom>(setup.actor).unwrap().room,
+        setup.dest
+    );
+    assert_eq!(
+        setup
+            .app
+            .world()
+            .get::<Character>(setup.actor)
+            .unwrap()
+            .last_room,
+        Some(loc("test", "dest"))
+    );
+    let stored = saved(&setup.dir, "Mortal");
+    assert_eq!(stored.last_room, Some(loc("test", "dest")));
+    assert_eq!(look_rooms(&setup.app, setup.actor), 0);
+}
+
+#[test]
+fn persist_failure_backs_off_and_notifies_once() {
+    let mut setup = setup();
+    let blocker = setup.dir.join("characters");
+    let _ = std::fs::remove_dir_all(&blocker);
+    std::fs::write(&blocker, b"nope").unwrap();
+    trigger_death(setup.app.world_mut(), setup.actor, "corpse");
+    assert_eq!(
+        setup.app.world().get::<InRoom>(setup.actor).unwrap().room,
+        setup.origin
+    );
+    assert_eq!(save_retry_notices(&setup.app, setup.actor), 1);
+    trigger_death(setup.app.world_mut(), setup.actor, "corpse");
+    assert_eq!(
+        setup.app.world().get::<InRoom>(setup.actor).unwrap().room,
+        setup.origin
+    );
+    assert_eq!(save_retry_notices(&setup.app, setup.actor), 1);
+    let _ = std::fs::remove_file(&blocker);
+    std::fs::create_dir_all(&blocker).unwrap();
+    trigger_death(setup.app.world_mut(), setup.actor, "corpse");
+    assert_eq!(
+        setup.app.world().get::<InRoom>(setup.actor).unwrap().room,
+        setup.origin
+    );
+    assert!(!setup.dir.join("characters").join("Mortal.json").exists());
+    setup
+        .app
+        .world_mut()
+        .get_resource_mut::<Time>()
+        .unwrap()
+        .advance_by(Duration::from_secs_f64(5.0));
+    trigger_death(setup.app.world_mut(), setup.actor, "corpse");
+    assert_eq!(
+        setup.app.world().get::<InRoom>(setup.actor).unwrap().room,
+        setup.void
+    );
+    let stored = saved(&setup.dir, "Mortal");
+    assert_eq!(stored.last_room, Some(loc("test", "void")));
+    assert_eq!(save_retry_notices(&setup.app, setup.actor), 1);
+    assert!(setup.app.world().get::<DeathRetryAt>(setup.actor).is_none());
+    assert!(setup
+        .app
+        .world()
+        .get::<MissingDeathRoomNoticed>(setup.actor)
+        .is_none());
 }

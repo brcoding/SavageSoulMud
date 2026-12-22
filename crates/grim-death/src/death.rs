@@ -6,8 +6,9 @@ use grim_core::components::ItemCondition;
 use grim_world::{Area, Room, RoomLocation, StartingRoom};
 
 use crate::persist::{
-    actor_name, announce_others, clear_whisper, insert_whisper, look, persist_character,
-    place_live, policy_clone, reply, room_loc, spawn_corpse,
+    actor_name, announce_others, backoff_persist, clear_death_markers, clear_whisper,
+    insert_whisper, look, persist_character, place_live, policy_clone, reply, room_loc,
+    spawn_corpse,
 };
 
 fn default_corpse_condition(_: &World) -> ItemCondition {
@@ -21,6 +22,12 @@ pub struct PlayerCorpse;
 /// Set after one missing-death-room notice so retries stay quiet.
 #[derive(Component)]
 pub(crate) struct MissingDeathRoomNoticed;
+
+pub(crate) const RETRY_BACKOFF_SECS: f64 = 5.0;
+
+/// Next allowed death persist retry, as elapsed seconds.
+#[derive(Component)]
+pub(crate) struct DeathRetryAt(pub(crate) f64);
 
 /// Game-supplied death rooms, messages, and corpse condition.
 #[derive(Resource, Clone)]
@@ -157,6 +164,15 @@ fn death_room_entity(world: &mut World) -> Option<Entity> {
 
 /// Start player death. Observers may rewrite [`AttemptPlayerDeath::outcome`].
 pub fn trigger_death(world: &mut World, actor: Entity, corpse_kind: impl Into<String>) {
+    let now = world
+        .get_resource::<Time>()
+        .map_or(0.0, Time::elapsed_secs_f64);
+    if world
+        .get::<DeathRetryAt>(actor)
+        .is_some_and(|retry| now < retry.0)
+    {
+        return;
+    }
     if world.get::<Player>(actor).is_none() || in_death_room(world, actor) {
         return;
     }
@@ -206,7 +222,6 @@ fn auto_revive(world: &mut World, attempt: AttemptPlayerDeath) {
         return;
     };
     let actor = attempt.actor;
-    world.entity_mut(actor).remove::<MissingDeathRoomNoticed>();
     let dest = target_room.or_else(|| respawn_room(world));
     let Some(mut character) = clone_character(world, actor) else {
         return;
@@ -220,8 +235,10 @@ fn auto_revive(world: &mut World, attempt: AttemptPlayerDeath) {
     };
     world.trigger_ref(&mut prep);
     if !persist_or_log(world, actor, &prep.character, consumed_item) {
+        backoff_persist(world, actor);
         return;
     }
+    clear_death_markers(world, actor);
     world.entity_mut(actor).insert(prep.character);
     let mut corpse = None;
     if let Some(dest) = dest {
@@ -282,8 +299,10 @@ fn send_to_void(world: &mut World, actor: Entity, origin_room: Option<Entity>, c
     let mut prep = PreparePlayerDeath { actor, character };
     world.trigger_ref(&mut prep);
     if !persist_or_log(world, actor, &prep.character, None) {
+        backoff_persist(world, actor);
         return;
     }
+    clear_death_markers(world, actor);
     world.entity_mut(actor).insert(prep.character);
     let name = actor_name(world, actor);
     let mut corpse = None;
@@ -313,7 +332,6 @@ pub fn regenerate(
     actor: Entity,
     allow_outside_void: bool,
 ) -> Result<(), String> {
-    world.entity_mut(actor).remove::<MissingDeathRoomNoticed>();
     if !(allow_outside_void || in_death_room(world, actor)) {
         return Err("You can only regenerate after death.".into());
     }
@@ -328,6 +346,7 @@ pub fn regenerate(
     };
     world.trigger_ref(&mut prep);
     persist_character(world, actor, &prep.character, None)?;
+    clear_death_markers(world, actor);
     world.entity_mut(actor).insert(prep.character);
     place_live(world, actor, dest);
     clear_whisper(world, actor);
@@ -346,7 +365,7 @@ pub fn plan_void_return(
     world: &mut World,
     target: Entity,
 ) -> Result<Option<(Entity, Option<RoomLocation>)>, String> {
-    if world.get::<Player>(target).is_none() || !in_death_room(world, target) {
+    if world.get::<Character>(target).is_none() || !in_death_room(world, target) {
         return Ok(None);
     }
     let dest = respawn_room(world).ok_or("Respawn room is missing.")?;
@@ -355,11 +374,13 @@ pub fn plan_void_return(
 
 /// Apply a planned void return after persist. Always drops the missing-room notice.
 pub fn finish_void_return(world: &mut World, target: Entity, dest: Option<Entity>) {
-    world.entity_mut(target).remove::<MissingDeathRoomNoticed>();
+    clear_death_markers(world, target);
     if let Some(dest) = dest {
         place_live(world, target, dest);
         clear_whisper(world, target);
-        look(world, target, dest);
+        if world.get::<Player>(target).is_some() {
+            look(world, target, dest);
+        }
     }
 }
 

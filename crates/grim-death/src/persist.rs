@@ -8,7 +8,9 @@ use grim_object::Object;
 use grim_persistence::PersistenceConfig;
 use grim_world::{Area, Room, RoomLocation};
 
-use crate::death::{DeathPolicy, PlayerCorpse};
+use crate::death::{
+    DeathPolicy, DeathRetryAt, MissingDeathRoomNoticed, PlayerCorpse, RETRY_BACKOFF_SECS,
+};
 use crate::plugin::DeathWhispers;
 
 pub(crate) fn room_loc(world: &World, dest: Entity) -> Option<RoomLocation> {
@@ -175,4 +177,28 @@ pub(crate) fn policy_clone(world: &World) -> DeathPolicy {
         .get_resource::<DeathPolicy>()
         .cloned()
         .unwrap_or_default()
+}
+
+fn elapsed_secs(world: &World) -> f64 {
+    world
+        .get_resource::<Time>()
+        .map_or(0.0, Time::elapsed_secs_f64)
+}
+
+pub(crate) fn clear_death_markers(world: &mut World, actor: Entity) {
+    let mut entity = world.entity_mut(actor);
+    entity.remove::<DeathRetryAt>();
+    entity.remove::<MissingDeathRoomNoticed>();
+}
+
+pub(crate) fn backoff_persist(world: &mut World, actor: Entity) {
+    if world.get::<DeathRetryAt>(actor).is_none() {
+        reply(
+            world,
+            actor,
+            "Death transition could not be saved yet. Retrying shortly, or type 'regenerate' once saving recovers.",
+        );
+    }
+    let until = elapsed_secs(world) + RETRY_BACKOFF_SECS;
+    world.entity_mut(actor).insert(DeathRetryAt(until));
 }
