@@ -12,8 +12,8 @@ mod plugin;
 mod tests;
 
 pub use death::{
-    find_room, in_death_room, regenerate, respawn_room, return_from_void, trigger_death,
-    AttemptPlayerDeath, DeathOutcome, DeathPolicy, PlayerCorpse, PlayerDied, PlayerRevived,
-    PreparePlayerDeath, PreparePlayerRevive,
+    find_room, finish_void_return, in_death_room, plan_void_return, regenerate, respawn_room,
+    return_from_void, trigger_death, AttemptPlayerDeath, DeathOutcome, DeathPolicy, PlayerCorpse,
+    PlayerDied, PlayerRevived, PreparePlayerDeath, PreparePlayerRevive,
 };
 pub use plugin::{tick_whispers, DeathPlugin, DeathWhispers};

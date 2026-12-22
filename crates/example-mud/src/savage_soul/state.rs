@@ -105,8 +105,20 @@ pub(super) fn hydrate(world: &mut World, mut next_equipment: Local<f64>) {
 pub(super) fn commit(
     world: &mut World,
     actor: Entity,
+    soul: SoulData,
+    credits: Option<u64>,
+) -> Result<(), String> {
+    commit_snapshot(world, actor, soul, credits, None, false)
+}
+
+/// Persist soul, optional last room, and optional venom clear in one write.
+pub(super) fn commit_snapshot(
+    world: &mut World,
+    actor: Entity,
     mut soul: SoulData,
     credits: Option<u64>,
+    last_room: Option<Option<grim::RoomLocation>>,
+    clear_venom: bool,
 ) -> Result<(), String> {
     if soul.injury == rules::InjuryCondition::CriticallyInjured
         && soul.critical_since.is_none()
@@ -146,6 +158,14 @@ pub(super) fn commit(
         );
         if let Some(balance) = credits {
             character.credits = balance;
+        }
+        if clear_venom {
+            if let Some(state) = character.game_state.get_mut("royal_oak_desk") {
+                state["venom_next"] = serde_json::Value::Null;
+            }
+        }
+        if let Some(room) = last_room {
+            character.last_room = room;
         }
         let mut stored = StoredCharacter::from_components(
             world.get::<GrimName>(actor).ok_or("Missing name")?,

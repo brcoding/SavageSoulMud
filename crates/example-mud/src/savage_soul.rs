@@ -9,7 +9,7 @@ use grim::{Actor, CarriedBy, Character, Creature, InRoom, Object, Player, Stored
 use serde::Deserialize;
 mod state;
 pub(crate) use state::after_rebuild;
-use state::{commit, hydrate};
+use state::{commit, commit_snapshot, hydrate};
 mod commands;
 pub(crate) use commands::equipment_display;
 use commands::handle_commands;

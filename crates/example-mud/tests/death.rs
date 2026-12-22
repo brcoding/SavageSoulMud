@@ -129,6 +129,35 @@ fn soulheal_returns_player_from_death_void() {
         .assert_contains("Conditions restored and saved");
     mud.send(s, "look").assert_contains("Royal Oak Med Room");
     mud.send(s, "score").assert_contains("Uninjured");
+    let saved = mud.saved_character("Healed");
+    assert_eq!(saved.game_state["savage_soul"]["injury"], "uninjured");
+    assert_eq!(
+        saved.last_room,
+        Some(grim::RoomLocation {
+            area: "savsoul".into(),
+            room: "start".into(),
+        })
+    );
+}
+
+#[test]
+fn soulheal_persist_failure_keeps_death_void() {
+    let mut mud = Mud::with_savage_soul();
+    let s = enter(&mut mud, "wizfail@example.com", "Stuck");
+    mud.edit_character("Stuck", |c| c.roles.push(grim::Role::Admin));
+    kill(&mut mud, "Stuck");
+    let _ = mud.recv(s);
+    mud.send(s, "look").assert_contains("Off the Mortal Coil");
+    let before = mud.saved_character("Stuck");
+    assert_eq!(before.game_state["savage_soul"]["injury"], "dead");
+    mud.block_character_saves();
+    mud.send(s, "soulheal self")
+        .assert_contains("Could not save character");
+    mud.send(s, "look").assert_contains("Off the Mortal Coil");
+    mud.send(s, "score").assert_contains("Dead");
+    let after = mud.saved_character("Stuck");
+    assert_eq!(after.game_state, before.game_state);
+    assert_eq!(after.last_room, before.last_room);
 }
 
 #[test]

@@ -124,16 +124,26 @@ impl Mud {
         mud
     }
 
+    /// Make character JSON writes fail. Existing saves stay in `characters.bak`.
+    pub fn block_character_saves(&self) {
+        let dir = self.data_dir.join("characters");
+        let bak = self.data_dir.join("characters.bak");
+        let _ = std::fs::remove_dir_all(&bak);
+        std::fs::rename(&dir, &bak).unwrap();
+        std::fs::write(&dir, b"nope").unwrap();
+    }
+
     pub fn saved_character(&self, name: &str) -> grim::StoredCharacter {
-        serde_json::from_slice(
-            &std::fs::read(
-                self.data_dir
-                    .join("characters")
-                    .join(format!("{name}.json")),
-            )
-            .unwrap(),
-        )
-        .unwrap()
+        let live = self
+            .data_dir
+            .join("characters")
+            .join(format!("{name}.json"));
+        let bak = self
+            .data_dir
+            .join("characters.bak")
+            .join(format!("{name}.json"));
+        let path = if live.is_file() { live } else { bak };
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
     }
 
     fn with_areas(areas: &str) -> Self {

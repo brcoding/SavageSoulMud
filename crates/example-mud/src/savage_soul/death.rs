@@ -311,7 +311,3 @@ pub(super) fn regenerate(world: &mut World, actor: Entity) -> Result<(), String>
     }
     grim::death::regenerate(world, actor, true)
 }
-
-pub(super) fn return_if_void(world: &mut World, target: Entity) -> Result<(), String> {
-    grim::death::return_from_void(world, target)
-}

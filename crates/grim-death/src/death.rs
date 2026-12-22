@@ -20,7 +20,7 @@ pub struct PlayerCorpse;
 
 /// Set after one missing-death-room notice so retries stay quiet.
 #[derive(Component)]
-struct MissingDeathRoomNoticed;
+pub(crate) struct MissingDeathRoomNoticed;
 
 /// Game-supplied death rooms, messages, and corpse condition.
 #[derive(Resource, Clone)]
@@ -341,19 +341,38 @@ pub fn regenerate(
     Ok(())
 }
 
-/// Staff return from the death room without a regenerate reply.
-pub fn return_from_void(world: &mut World, target: Entity) -> Result<(), String> {
-    world.entity_mut(target).remove::<MissingDeathRoomNoticed>();
+/// Resolve a staff void return. `Ok(None)` means no move is needed.
+pub fn plan_void_return(
+    world: &mut World,
+    target: Entity,
+) -> Result<Option<(Entity, Option<RoomLocation>)>, String> {
     if world.get::<Player>(target).is_none() || !in_death_room(world, target) {
-        return Ok(());
+        return Ok(None);
     }
     let dest = respawn_room(world).ok_or("Respawn room is missing.")?;
+    Ok(Some((dest, room_loc(world, dest))))
+}
+
+/// Apply a planned void return after persist. Always drops the missing-room notice.
+pub fn finish_void_return(world: &mut World, target: Entity, dest: Option<Entity>) {
+    world.entity_mut(target).remove::<MissingDeathRoomNoticed>();
+    if let Some(dest) = dest {
+        place_live(world, target, dest);
+        clear_whisper(world, target);
+        look(world, target, dest);
+    }
+}
+
+/// Staff return from the death room without a regenerate reply.
+pub fn return_from_void(world: &mut World, target: Entity) -> Result<(), String> {
+    let Some((dest, loc)) = plan_void_return(world, target)? else {
+        finish_void_return(world, target, None);
+        return Ok(());
+    };
     let mut character = clone_character(world, target).ok_or("Missing character.")?;
-    character.last_room = room_loc(world, dest);
+    character.last_room = loc;
     persist_character(world, target, &character, None)?;
     world.entity_mut(target).insert(character);
-    place_live(world, target, dest);
-    clear_whisper(world, target);
-    look(world, target, dest);
+    finish_void_return(world, target, Some(dest));
     Ok(())
 }

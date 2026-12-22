@@ -58,42 +58,34 @@ fn restore_or_xp(world: &mut World, actor: Entity, verb: &str, arg: &str) -> Res
         soul.total_xp = soul.total_xp.checked_add(xp).ok_or("XP overflow")?;
     } else {
         soul.reset_conditions();
-        if let Some(mut character) = world.get_mut::<Character>(target) {
-            if let Some(state) = character.game_state.get_mut("royal_oak_desk") {
-                state["venom_next"] = serde_json::Value::Null;
-            }
-        }
+        let void_dest = grim::death::plan_void_return(world, target)?;
+        commit_snapshot(
+            world,
+            target,
+            soul,
+            None,
+            void_dest.as_ref().map(|(_, loc)| loc.clone()),
+            true,
+        )?;
         world
             .resource_mut::<Battles>()
             .0
             .retain(|b| b.player != target && b.npc != target);
+        grim::death::finish_void_return(world, target, void_dest.map(|(dest, _)| dest));
+        if world.get::<Creature>(target).is_some() {
+            let name = world
+                .get::<GrimName>(target)
+                .map(|n| n.0.clone())
+                .unwrap_or_else(|| "A creature".into());
+            world
+                .entity_mut(target)
+                .insert(RoomDescription(format!("{name} is here.")));
+        }
+        reply(world, actor, "Conditions restored and saved.");
+        return Ok(());
     }
     commit(world, target, soul, None)?;
-    if verb == "soulheal" {
-        if let Err(e) = super::super::death::return_if_void(world, target) {
-            return Err(format!(
-                "Conditions restored and saved, but returning from the death room failed: {e}"
-            ));
-        }
-    }
-    if verb == "soulheal" && world.get::<Creature>(target).is_some() {
-        let name = world
-            .get::<GrimName>(target)
-            .map(|n| n.0.clone())
-            .unwrap_or_else(|| "A creature".into());
-        world
-            .entity_mut(target)
-            .insert(RoomDescription(format!("{name} is here.")));
-    }
-    reply(
-        world,
-        actor,
-        if verb == "awardxp" {
-            "XP awarded and saved."
-        } else {
-            "Conditions restored and saved."
-        },
-    );
+    reply(world, actor, "XP awarded and saved.");
     Ok(())
 }
 

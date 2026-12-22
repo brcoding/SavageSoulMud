@@ -1,6 +1,7 @@
 //! Engine death tests with no game-specific types.
 
 use super::*;
+use crate::death::MissingDeathRoomNoticed;
 use bevy::prelude::*;
 use chrono::Utc;
 use grim_actor::{Actor, Character, InRoom, Player, Role, StoredCharacter};
@@ -375,6 +376,11 @@ fn missing_death_room_aborts_before_persist() {
 fn return_from_void_persist_failure_stays_in_void() {
     let mut setup = setup();
     trigger_death(setup.app.world_mut(), setup.actor, "corpse");
+    setup
+        .app
+        .world_mut()
+        .entity_mut(setup.actor)
+        .insert(MissingDeathRoomNoticed);
     let before = setup
         .app
         .world()
@@ -391,6 +397,45 @@ fn return_from_void_persist_failure_stays_in_void() {
     );
     let after = setup.app.world().get::<Character>(setup.actor).unwrap();
     assert_eq!(after.last_room, before.last_room);
+    assert!(setup
+        .app
+        .world()
+        .get::<MissingDeathRoomNoticed>(setup.actor)
+        .is_some());
+}
+
+#[test]
+fn return_from_void_missing_respawn_stays_in_void() {
+    let mut setup = setup();
+    trigger_death(setup.app.world_mut(), setup.actor, "corpse");
+    setup
+        .app
+        .world_mut()
+        .entity_mut(setup.actor)
+        .insert(MissingDeathRoomNoticed);
+    setup
+        .app
+        .world_mut()
+        .resource_mut::<DeathPolicy>()
+        .respawn_room = Some(loc("test", "missing"));
+    let before = setup
+        .app
+        .world()
+        .get::<Character>(setup.actor)
+        .unwrap()
+        .clone();
+    assert!(return_from_void(setup.app.world_mut(), setup.actor).is_err());
+    assert_eq!(
+        setup.app.world().get::<InRoom>(setup.actor).unwrap().room,
+        setup.void
+    );
+    let after = setup.app.world().get::<Character>(setup.actor).unwrap();
+    assert_eq!(after.last_room, before.last_room);
+    assert!(setup
+        .app
+        .world()
+        .get::<MissingDeathRoomNoticed>(setup.actor)
+        .is_some());
 }
 
 #[derive(Resource, Default)]
