@@ -13,6 +13,7 @@ use state::{commit, hydrate};
 mod commands;
 pub(crate) use commands::equipment_display;
 use commands::handle_commands;
+pub(crate) use commands::run_command;
 mod death;
 pub(crate) use death::on_player_death;
 mod narration;

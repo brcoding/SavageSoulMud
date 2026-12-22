@@ -226,6 +226,42 @@ fn soulboy_quests_accept_is_read_only() {
         .assert_excludes("Active Quest");
 }
 
+fn ticks_until_body(mud: &mut Mud, name: &str) -> u32 {
+    for ticks in 1..=6 {
+        mud.tick_once();
+        if mud.saved_character(name).game_state["savage_soul"]["attribute_levels"]["body"] == 1 {
+            return ticks;
+        }
+    }
+    panic!("{name} body did not train within 6 ticks");
+}
+
+#[test]
+fn soulboy_train_persists_on_the_same_tick() {
+    let mut mud = Mud::with_savage_soul();
+    let direct = login(&mut mud, "directhub@example.com", "Directhub");
+    let s = with_soulboy(&mut mud, "trainhub@example.com", "Trainhub");
+    let before = mud.saved_character("Trainhub");
+    let xp_before = before.game_state["savage_soul"]["total_xp"].clone();
+    mud.enqueue(direct, "train body");
+    let direct_ticks = ticks_until_body(&mut mud, "Directhub");
+    mud.enqueue(s, "soulboy train body");
+    let soulboy_ticks = ticks_until_body(&mut mud, "Trainhub");
+    assert_eq!(soulboy_ticks, direct_ticks);
+    let saved = mud.saved_character("Trainhub");
+    assert_eq!(
+        saved.game_state["savage_soul"]["attribute_levels"]["body"],
+        1
+    );
+    assert_eq!(saved.game_state["savage_soul"]["total_xp"], xp_before);
+    mud.recv(s).assert_contains("body is now 6");
+    mud.send(s, "soulboy stats")
+        .assert_contains("Savage Soul")
+        .assert_contains("500 unspent");
+    mud.send(s, "soulboy pecs")
+        .assert_contains("Mechanically supported Peculiarities");
+}
+
 #[test]
 fn soulboy_unknown_module_args_return_clean_errors() {
     let mut mud = Mud::with_savage_soul();

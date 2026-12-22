@@ -67,6 +67,7 @@ Deferred frames retain their order in a bounded per-connection backlog. Exceedin
 | `AreaBlueprintDir` | Resource | `src/seed.rs` |
 | `trainer_ai::Bridge` | Resource | `src/trainer_ai.rs` (optional worker queues) |
 | `foundry::NodeCooldowns` | Resource | `src/foundry.rs` |
+| `MerchantCatalog` | Resource | `src/shop.rs` (installed in `seed_world`) |
 | Foundry catalog | Data | `data/savage-soul/foundry.json` |
 | Foundry Works area | Data | `data/areas/foundry-works.json` |
 

@@ -118,15 +118,7 @@ pub(super) fn dispatch(
         "help" | "commands" | "menu" | "?" => Some(help(world, actor)),
         "stats" | "score" | "sheet" | "char" | "character" => {
             Some(gated(world, actor, |world, actor| {
-                emit(
-                    world,
-                    actor,
-                    Command::SavageSoul {
-                        verb: "score".into(),
-                        arg: String::new(),
-                    },
-                );
-                Ok(())
+                crate::savage_soul::run_command(world, actor, "score", "")
             }))
         }
         "quests" | "quest" | "log" => Some(gated(world, actor, |world, actor| {
@@ -155,26 +147,10 @@ pub(super) fn dispatch(
             Ok(())
         })),
         "pecs" | "peculiarities" | "traits" => Some(gated(world, actor, |world, actor| {
-            emit(
-                world,
-                actor,
-                Command::SavageSoul {
-                    verb: "pecs".into(),
-                    arg: rest.into(),
-                },
-            );
-            Ok(())
+            crate::savage_soul::run_command(world, actor, "pecs", rest)
         })),
         "train" => Some(gated(world, actor, |world, actor| {
-            emit(
-                world,
-                actor,
-                Command::SavageSoul {
-                    verb: "train".into(),
-                    arg: rest.into(),
-                },
-            );
-            Ok(())
+            crate::savage_soul::run_command(world, actor, "train", rest)
         })),
         "crafting" | "craft" | "recipes" => Some(gated(world, actor, |world, actor| {
             crate::crafting::command(world, actor, "recipes", rest)

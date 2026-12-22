@@ -39,7 +39,7 @@ pub(super) fn handle_commands(world: &mut World, mut cursor: Local<MessageCursor
     }
 }
 
-pub(super) fn run_command(
+pub(crate) fn run_command(
     world: &mut World,
     actor: Entity,
     verb: &str,

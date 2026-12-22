@@ -269,7 +269,9 @@ fn fortify_duel(mud: &mut Mud, player: &str, npc: &str) {
     mud.set_tick_step(std::time::Duration::from_millis(100));
     for name in [player, npc] {
         mud.edit_soul(name, |s| {
-            s.attribute_modifiers.insert("body".into(), 100);
+            s.armor_bonus = 100;
+            s.sharp_armor_bonus = 100;
+            s.armor_coverage = 100;
         });
     }
 }

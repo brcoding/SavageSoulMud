@@ -18,6 +18,10 @@ fn default_corpse_condition(_: &World) -> ItemCondition {
 #[derive(Component, Debug, Clone, Copy)]
 pub struct PlayerCorpse;
 
+/// Set after one missing-death-room notice so retries stay quiet.
+#[derive(Component)]
+struct MissingDeathRoomNoticed;
+
 /// Game-supplied death rooms, messages, and corpse condition.
 #[derive(Resource, Clone)]
 pub struct DeathPolicy {
@@ -202,6 +206,7 @@ fn auto_revive(world: &mut World, attempt: AttemptPlayerDeath) {
         return;
     };
     let actor = attempt.actor;
+    world.entity_mut(actor).remove::<MissingDeathRoomNoticed>();
     let dest = target_room.or_else(|| respawn_room(world));
     let Some(mut character) = clone_character(world, actor) else {
         return;
@@ -251,7 +256,17 @@ fn send_to_void(world: &mut World, actor: Entity, origin_room: Option<Entity>, c
         match death_room_entity(world) {
             Some(room) => Some(room),
             None => {
-                error!("Configured death room is missing from the world.");
+                if world.get::<MissingDeathRoomNoticed>(actor).is_none() {
+                    world.entity_mut(actor).insert(MissingDeathRoomNoticed);
+                    error!(
+                        "Death room is configured but missing from world; refusing void transition."
+                    );
+                    reply(
+                        world,
+                        actor,
+                        "You have died. Type 'regenerate' to return in a new body.",
+                    );
+                }
                 return;
             }
         }
@@ -298,6 +313,7 @@ pub fn regenerate(
     actor: Entity,
     allow_outside_void: bool,
 ) -> Result<(), String> {
+    world.entity_mut(actor).remove::<MissingDeathRoomNoticed>();
     if !(allow_outside_void || in_death_room(world, actor)) {
         return Err("You can only regenerate after death.".into());
     }
@@ -327,6 +343,7 @@ pub fn regenerate(
 
 /// Staff return from the death room without a regenerate reply.
 pub fn return_from_void(world: &mut World, target: Entity) -> Result<(), String> {
+    world.entity_mut(target).remove::<MissingDeathRoomNoticed>();
     if world.get::<Player>(target).is_none() || !in_death_room(world, target) {
         return Ok(());
     }

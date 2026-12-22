@@ -116,6 +116,12 @@ fn setup() -> Setup {
     }
 }
 
+impl Drop for Setup {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
 fn infos(app: &App, actor: Entity) -> Vec<String> {
     let Some(messages) = app.world().get_resource::<Messages<InfoMessage>>() else {
         return Vec::new();
@@ -337,6 +343,7 @@ fn missing_death_room_aborts_before_persist() {
         .unwrap()
         .clone();
     trigger_death(setup.app.world_mut(), setup.actor, "corpse");
+    trigger_death(setup.app.world_mut(), setup.actor, "corpse");
     assert_eq!(
         setup.app.world().get::<InRoom>(setup.actor).unwrap().room,
         setup.origin
@@ -345,6 +352,23 @@ fn missing_death_room_aborts_before_persist() {
     let after = setup.app.world().get::<Character>(setup.actor).unwrap();
     assert_eq!(after.last_room, before.last_room);
     assert!(!setup.dir.join("characters").join("Mortal.json").exists());
+    let notice = "You have died. Type 'regenerate' to return in a new body.";
+    assert_eq!(
+        infos(&setup.app, setup.actor)
+            .iter()
+            .filter(|t| t.as_str() == notice)
+            .count(),
+        1
+    );
+    regenerate(setup.app.world_mut(), setup.actor, true).unwrap();
+    trigger_death(setup.app.world_mut(), setup.actor, "corpse");
+    assert_eq!(
+        infos(&setup.app, setup.actor)
+            .iter()
+            .filter(|t| t.as_str() == notice)
+            .count(),
+        2
+    );
 }
 
 #[test]

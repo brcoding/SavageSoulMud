@@ -409,7 +409,9 @@ fn start_combat(mud: &mut Mud, s: Session) {
 fn fortify_duel(mud: &mut Mud, player: &str, npc: &str) {
     for name in [player, npc] {
         mud.edit_soul(name, |s| {
-            s.attribute_modifiers.insert("body".into(), 100);
+            s.armor_bonus = 100;
+            s.sharp_armor_bonus = 100;
+            s.armor_coverage = 100;
         });
     }
 }
