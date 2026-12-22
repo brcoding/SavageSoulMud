@@ -244,6 +244,10 @@ class ReleaseTests(unittest.TestCase):
         self.assertTrue(entry.website_name('index.au.html'))
         for name in ('images/header.png', 'plan/Master.jpg', 'muddocs/races.html'):
             self.assertTrue(entry.website_name(name))
+        self.assertTrue(entry.website_name('mudlet/SavsoulMapper.mpackage'))
+        for name in ('mudlet/savsoul.xml', 'mudlet/../evil.mpackage', 'mudlet/shell.php',
+                     'mudlet/SavsoulMapper.mpackage\n', 'index.html\n', 'images/header.png\n'):
+            self.assertFalse(entry.website_name(name))
 
     def test_publish_creates_nested_site_dirs_and_restore_rolls_back(self):
         source, public, backups = self.base / 'public', self.base / 'website', self.base / 'sites'

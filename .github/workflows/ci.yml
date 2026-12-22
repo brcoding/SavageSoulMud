@@ -61,7 +61,9 @@ jobs:
           cargo test --locked -p example-mud --lib savage_rules
           cargo test --locked -p grim-auth --lib structured_login
       - name: Check website sources
-        run: python3 website/build.py
+        run: |
+          python3 website/build.py
+          python3 -m unittest discover -s website -p test_build.py
       - name: Wizard editor release-save guard
         run: |
           python3 -m pip install -r tools/wizard-editor/requirements.txt
