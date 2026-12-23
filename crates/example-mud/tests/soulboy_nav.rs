@@ -92,13 +92,6 @@ fn soulboy_walks_opens_doors_and_refuses_water() {
         "arrived at Foundry Supply Crib",
     );
 
-    mud.send(s, "goto savsoul:romainstwallgate")
-        .assert_contains("Royal Oak Wall Gate");
-    let started = mud.send(s, "soulboy walk rusted anvil");
-    started.assert_contains("Walking");
-    wait_for(&mut mud, s, started.text(), "arrived at The Rusted Anvil");
-    mud.send(s, "look").assert_contains("The Rusted Anvil");
-
     mud.send(s, "goto savsoul:morlocklakedock")
         .assert_contains("Tully Lake Docks");
     mud.send(s, "soulboy find South Tully Lake")
@@ -236,14 +229,14 @@ fn soulboy_walk_refuses_and_cancels_while_seated() {
         .assert_contains("Royal Oak Med Room");
     mud.send(s, "sit on table")
         .assert_contains("restores your wounds");
-    mud.send(s, "soulboy walk The Rusted Anvil")
+    mud.send(s, "soulboy walk Medical Center Hub")
         .assert_contains("Stand up before auto-walking.");
     mud.send(s, "lie on table")
         .assert_contains("restores your wounds");
-    mud.send(s, "soulboy walk The Rusted Anvil")
+    mud.send(s, "soulboy walk Medical Center Hub")
         .assert_contains("Stand up before auto-walking.");
     mud.send(s, "stand").assert_contains("You stand up");
-    mud.send(s, "soulboy walk The Rusted Anvil")
+    mud.send(s, "soulboy walk Medical Center Hub")
         .assert_contains("Walking");
     mud.edit_character("Sit", |c| {
         c.game_state
@@ -467,13 +460,39 @@ fn soulboy_prefix_abbreviations_pause_without_ghost_step() {
         .assert_contains("Soulboy is not auto-walking");
 }
 
+fn grant_soulboy(mud: &mut Mud, s: Session, name: &str, keep_admin: bool) {
+    mud.edit_character(name, |c| {
+        if !c.roles.contains(&grim::Role::Admin) {
+            c.roles.push(grim::Role::Admin);
+        }
+    });
+    mud.send(
+        s,
+        "createitem custom Soulboy | A wrist-mounted personal data pad.",
+    )
+    .assert_contains("Soulboy");
+    if !keep_admin {
+        mud.edit_character(name, |c| c.roles.retain(|r| *r != grim::Role::Admin));
+    }
+}
+
 #[test]
 fn soulboy_hides_secret_rooms_from_non_admin_search() {
-    let mut mud = Mud::with_savage_soul();
-    let mortal = mortal_with_soulboy(&mut mud, "cellar@example.com", "Cellar");
-    for step in ["east", "south", "open east", "east"] {
-        let _ = mud.send(mortal, step);
+    let mut mud = Mud::with_savage_soul_fixtures();
+    let (mortal, _) = mud.connect();
+    for line in [
+        "cellar@example.com",
+        "y",
+        "secretpw",
+        "c",
+        "Cellar",
+        "1",
+        "human",
+        "",
+    ] {
+        let _ = mud.send(mortal, line);
     }
+    grant_soulboy(&mut mud, mortal, "Cellar", false);
     mud.send(mortal, "look").assert_contains("The Rusted Anvil");
     mud.send(mortal, "soulboy find Dusty Cellar")
         .assert_contains("Soulboy found no match for 'Dusty Cellar'");
@@ -482,11 +501,20 @@ fn soulboy_hides_secret_rooms_from_non_admin_search() {
     mud.send(mortal, "soulboy find Dusty Cellar")
         .assert_contains("Dusty Cellar");
 
-    let admin = with_soulboy(&mut mud, "admincellar@example.com", "Admincellar");
+    let admin = login(&mut mud, "admincellar@example.com", "Admincellar");
+    grant_soulboy(&mut mud, admin, "Admincellar", true);
     mud.send(admin, "goto haven:tavern")
         .assert_contains("The Rusted Anvil");
     mud.send(admin, "soulboy find Dusty Cellar")
         .assert_contains("Dusty Cellar");
+}
+
+#[test]
+fn soulboy_find_rusted_anvil_misses_in_live_world() {
+    let mut mud = Mud::with_savage_soul();
+    let s = with_soulboy(&mut mud, "anvil@example.com", "Anvil");
+    mud.send(s, "soulboy find The Rusted Anvil")
+        .assert_contains("Soulboy found no match for 'The Rusted Anvil'");
 }
 
 fn count_opens(text: &str) -> (usize, usize) {
@@ -500,9 +528,10 @@ fn count_opens(text: &str) -> (usize, usize) {
 
 #[test]
 fn soulboy_autowalk_opens_door_once() {
-    let mut mud = Mud::with_savage_soul();
+    let mut mud = Mud::with_savage_soul_fixtures();
     mud.set_tick_step(Duration::from_millis(200));
-    let s = with_soulboy(&mut mud, "door@example.com", "Door");
+    let s = login(&mut mud, "door@example.com", "Door");
+    grant_soulboy(&mut mud, s, "Door", true);
     mud.send(s, "goto haven:tavern")
         .assert_contains("The Rusted Anvil");
     let started = mud.send(s, "soulboy walk The Privy");

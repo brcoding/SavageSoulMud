@@ -111,6 +111,18 @@ impl Mud {
     }
     pub fn with_savage_soul() -> Self {
         let mut mud = Self::with_savsoul();
+        Self::install_savage_soul(&mut mud);
+        mud
+    }
+
+    /// Savage Soul on the Haven fixture world (`Mud::new`).
+    pub fn with_savage_soul_fixtures() -> Self {
+        let mut mud = Self::new();
+        Self::install_savage_soul(&mut mud);
+        mud
+    }
+
+    fn install_savage_soul(mud: &mut Self) {
         example_mud::species::install(&mut mud.app);
         mud.app
             .insert_resource(grim::CharacterBuildMode::SavageSoul);
@@ -121,7 +133,6 @@ impl Mud {
         mud.app
             .insert_resource(example_mud::population::PopulationEnabled(false));
         mud.app.update();
-        mud
     }
 
     /// Make character JSON writes fail. Existing saves stay in `characters.bak`.

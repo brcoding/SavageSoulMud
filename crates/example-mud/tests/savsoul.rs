@@ -2,7 +2,7 @@ mod harness;
 use harness::Mud;
 
 #[test]
-fn savsoul_door_routes_signs_scenery_and_return() {
+fn savsoul_routes_signs_scenery_without_haven() {
     let mut mud = Mud::with_savsoul();
     let (s, _) = mud.connect();
     for input in [
@@ -19,18 +19,7 @@ fn savsoul_door_routes_signs_scenery_and_return() {
         let _ = mud.send(s, input);
     }
     mud.send(s, "look").assert_contains("Royal Oak Med Room");
-    for input in ["east", "east", "south", "open east", "east"] {
-        let _ = mud.send(s, input);
-    }
-    let _ = mud.send(s, "close west");
-    mud.send(s, "look").assert_contains("The Rusted Anvil");
-    mud.send(s, "west").assert_contains("is closed");
-    mud.send(s, "open west")
-        .assert_contains("You open the Savsoul door");
-    mud.send(s, "west").assert_contains("Royal Oak Wall Gate");
-    mud.send(s, "north")
-        .assert_contains("South Royal Oak Main Street");
-    mud.send(s, "west").assert_contains("Medical Center Hub");
+    mud.send(s, "east").assert_contains("Medical Center Hub");
     mud.send(s, "look sign")
         .assert_contains("For injuries or purchases");
     mud.send(s, "read sign")
@@ -76,12 +65,19 @@ fn savsoul_door_routes_signs_scenery_and_return() {
     ] {
         let _ = mud.send(s, input);
     }
-    mud.send(s, "look").assert_contains("Royal Oak Wall Gate");
-    mud.send(s, "close east")
-        .assert_contains("You close the Savsoul door");
-    mud.send(s, "east").assert_contains("is closed");
+    mud.send(s, "look")
+        .assert_contains("Royal Oak Wall Gate")
+        .assert_excludes("Haven")
+        .assert_excludes("Savsoul door");
+    mud.send(s, "east")
+        .assert_contains("You can't go that way")
+        .assert_excludes("The Rusted Anvil");
     mud.send(s, "open east")
-        .assert_contains("You open the Savsoul door");
-    mud.send(s, "east").assert_contains("The Rusted Anvil");
-    mud.send(s, "west").assert_contains("Royal Oak Wall Gate");
+        .assert_contains("There is no door in that direction");
+    mud.send(s, "look").assert_contains("Royal Oak Wall Gate");
+    mud.send(s, "areas")
+        .assert_contains("Areas")
+        .assert_contains("Savsoul")
+        .assert_excludes("Haven")
+        .assert_excludes("Whisperwood");
 }

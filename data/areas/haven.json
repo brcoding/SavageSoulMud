@@ -2,20 +2,19 @@
   "id": "tC411g4XUysf",
   "slug": "haven",
   "name": "Haven",
-  "canonical": true,
+  "canonical": false,
   "rooms": [
     {
       "id": "C7Ee6NQVAfBr",
       "slug": "tavern",
       "name": "The Rusted Anvil",
-      "description": "Smoke and the clang of hammer on steel fill the air.\nSawdust covers the floor of this cozy tavern. A staircase leads up\nto the second floor, a door leads north to the town square, a\nprivy door stands to the east, and a narrow trail slips\nsouth toward the valley wall.\nA weathered Savsoul door stands to the west, opening onto Royal Oak.",
+      "description": "Smoke and the clang of hammer on steel fill the air.\nSawdust covers the floor of this cozy tavern. A staircase leads up\nto the second floor, a door leads north to the town square, a\nprivy door stands to the east, and a narrow trail slips\nsouth toward the valley wall.",
       "exits": {
         "north": "y0vjzSNtWQo3",
         "south": "ADG0C9DN6xaA",
         "east": "E8nqnXhQcQX4",
         "up": "LexQg9PlMWVT",
-        "down": "AIQXsyl30yqp",
-        "west": "c075a7d8a465"
+        "down": "AIQXsyl30yqp"
       },
       "doors": {
         "north": {
@@ -37,15 +36,6 @@
             "cellar door"
           ],
           "hidden": true
-        },
-        "west": {
-          "name": "the Savsoul door",
-          "keywords": [
-            "savsoul door",
-            "savsoul",
-            "portal"
-          ],
-          "open": false
         }
       },
       "npcs": [

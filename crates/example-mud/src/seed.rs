@@ -399,7 +399,7 @@ pub fn validate_area_json(text: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use grim::prelude::{CarriedBy, TriggerKind};
+    use grim::prelude::CarriedBy;
 
     /// The repo's committed area blueprints, resolved from this crate's manifest
     /// dir so the test works regardless of the process working directory.
@@ -407,9 +407,43 @@ mod tests {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/areas")
     }
 
+    fn fixture_haven() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/areas/haven.json")
+    }
+
+    #[test]
+    fn live_haven_and_whisperwood_are_not_canonical() {
+        for slug in ["haven", "whisperwood"] {
+            let raw = std::fs::read_to_string(areas_dir().join(format!("{slug}.json"))).unwrap();
+            let bp: AreaBlueprint = serde_json::from_str(&raw).unwrap();
+            assert!(!bp.canonical, "{slug} must stay off the live seed");
+        }
+        let haven: AreaBlueprint =
+            serde_json::from_str(&std::fs::read_to_string(areas_dir().join("haven.json")).unwrap())
+                .unwrap();
+        let tavern = haven
+            .rooms
+            .iter()
+            .find(|r| r.id.as_str() == "C7Ee6NQVAfBr")
+            .expect("haven tavern");
+        assert!(!tavern.exits.contains_key("west"));
+        assert!(!tavern.doors.contains_key("west"));
+        let savsoul: AreaBlueprint = serde_json::from_str(
+            &std::fs::read_to_string(areas_dir().join("savsoul.json")).unwrap(),
+        )
+        .unwrap();
+        let gate = savsoul
+            .rooms
+            .iter()
+            .find(|r| r.id.as_str() == "c075a7d8a465")
+            .expect("wall gate");
+        assert!(!gate.exits.contains_key("east"));
+        assert!(!gate.doors.contains_key("east"));
+    }
+
     #[test]
     fn haven_blueprint_parses_and_references_by_grim_id() {
-        let raw = std::fs::read_to_string(areas_dir().join("haven.json")).unwrap();
+        let raw = std::fs::read_to_string(fixture_haven()).unwrap();
         let bp: AreaBlueprint = serde_json::from_str(&raw).unwrap();
         assert_eq!(bp.slug, "haven");
         assert!(bp.canonical);
@@ -419,7 +453,7 @@ mod tests {
         let square = &bp.rooms[1];
         assert_eq!(tavern.slug, "tavern");
         // starting_room references the tavern by Grim ID, not slug.
-        assert_eq!(bp.starting_room, None);
+        assert_eq!(bp.starting_room, Some(tavern.id));
         // The tavern's north exit references the square by Grim ID.
         assert_eq!(tavern.exits.get("north"), Some(&square.id));
         // The privy hangs east of the tavern behind a closed door; the
@@ -477,20 +511,20 @@ mod tests {
         app.add_systems(Startup, seed_world);
         app.update();
 
-        // Two areas: Haven (14 rooms) plus Whisperwood (4 rooms).
+        // Live seed skips Haven and Whisperwood.
         let areas = app.world_mut().query::<&Area>().iter(app.world()).count();
-        assert_eq!(areas, 13);
+        assert_eq!(areas, 11);
         let rooms: Vec<String> = app
             .world_mut()
             .query::<&Room>()
             .iter(app.world())
             .map(|r| r.friendly_id.clone())
             .collect();
-        assert_eq!(rooms.len(), 959);
-        assert!(rooms.contains(&"tavern".to_string()));
-        assert!(rooms.contains(&"bear-cavern".to_string()));
+        assert_eq!(rooms.len(), 941);
+        assert!(!rooms.contains(&"tavern".to_string()));
+        assert!(!rooms.contains(&"bear-cavern".to_string()));
 
-        // Starting room resolved and points at the tavern.
+        // Starting room resolved and points at savsoul start.
         let starting = app.world().resource::<StartingRoom>().0;
         let name = app
             .world()
@@ -500,73 +534,21 @@ mod tests {
             .clone();
         assert_eq!(name, "start");
 
-        // Tavern's north exit is wired to the square.
-        let (tavern_entity, _) = app
-            .world_mut()
-            .query::<(Entity, &Room)>()
-            .iter(app.world())
-            .find(|(_, r)| r.friendly_id == "tavern")
-            .unwrap();
-        let exits = app.world().get::<Exits>(tavern_entity).unwrap();
-        let north = exits.exits.get(&Cardinal::North).copied().unwrap();
+        // Start's east exit is wired to the medical hub.
+        let exits = app.world().get::<Exits>(starting).unwrap();
+        let east = exits.exits.get(&Cardinal::East).copied().unwrap();
         assert_eq!(
-            app.world().get::<Room>(north).unwrap().friendly_id,
-            "square"
+            app.world().get::<Room>(east).unwrap().friendly_id,
+            "medical-center-hub"
         );
         // Cross-area exits are covered in `seed_wires_exits_across_areas`.
 
-        // Both mobs are present: Grimmok in Haven, the bear in Whisperwood.
         let creatures = app
             .world_mut()
             .query::<&Creature>()
             .iter(app.world())
             .count();
-        assert_eq!(creatures, 170);
-
-        // Grimmok spawned with both greeting triggers compiled.
-        let mut scripted = app.world_mut().query::<(&GrimName, &ScriptTriggers)>();
-        let (_, triggers) = scripted
-            .iter(app.world())
-            .find(|(name, _)| name.0 == "Grimmok Ironhand")
-            .expect("Grimmok scripted");
-        assert_eq!(triggers.0.len(), 2);
-        assert!(triggers.0.iter().any(|t| t.on == TriggerKind::Enter));
-        assert!(triggers.0.iter().any(|t| t.on == TriggerKind::AttemptLeave));
-
-        // Grimmok carries its look paragraphs, keywords, and room line.
-        let mut descs = app.world_mut().query::<(&GrimName, &Description)>();
-        let (_, desc) = descs
-            .iter(app.world())
-            .find(|(name, _)| name.0 == "Grimmok Ironhand")
-            .unwrap();
-        assert_eq!(desc.0.len(), 2);
-        let mut bear_rooms = app.world_mut().query::<(&GrimName, &InRoom)>();
-        let (_, bear_room) = bear_rooms
-            .iter(app.world())
-            .find(|(name, _)| name.0 == "Old Cave Bear")
-            .expect("bear spawned");
-        assert_eq!(
-            app.world().get::<Room>(bear_room.room).unwrap().friendly_id,
-            "bear-cavern"
-        );
-        let mut keys = app.world_mut().query::<(&GrimName, &Keywords)>();
-        assert!(keys
-            .iter(app.world())
-            .find(|(name, _)| name.0 == "Grimmok Ironhand")
-            .unwrap()
-            .1
-             .0
-            .contains(&"smith".to_string()));
-        let mut lines = app.world_mut().query::<(&GrimName, &RoomDescription)>();
-        assert_eq!(
-            lines
-                .iter(app.world())
-                .find(|(name, _)| name.0 == "Grimmok Ironhand")
-                .unwrap()
-                .1
-                 .0,
-            "Grimmok Ironhand stands here, hammering metal."
-        );
+        assert_eq!(creatures, 168);
     }
 
     #[test]
@@ -576,24 +558,24 @@ mod tests {
         app.add_systems(Startup, seed_world);
         app.update();
 
-        // Haven's east road reaches Whisperwood's forest edge, and back.
-        let (road_entity, _) = app
+        // Foundry Gate east reaches East Southfield, and back.
+        let (gate_entity, _) = app
             .world_mut()
             .query::<(Entity, &Room)>()
             .iter(app.world())
-            .find(|(_, r)| r.friendly_id == "east-road")
+            .find(|(_, r)| r.friendly_id == "foundry-gate")
             .unwrap();
-        let road_exits = app.world().get::<Exits>(road_entity).unwrap();
-        let east = road_exits.exits.get(&Cardinal::East).copied().unwrap();
+        let gate_exits = app.world().get::<Exits>(gate_entity).unwrap();
+        let east = gate_exits.exits.get(&Cardinal::East).copied().unwrap();
         assert_eq!(
             app.world().get::<Room>(east).unwrap().friendly_id,
-            "forest-edge"
+            "southfieldcityeast02"
         );
-        let edge_exits = app.world().get::<Exits>(east).unwrap();
-        let west = edge_exits.exits.get(&Cardinal::West).copied().unwrap();
+        let yard_exits = app.world().get::<Exits>(east).unwrap();
+        let west = yard_exits.exits.get(&Cardinal::West).copied().unwrap();
         assert_eq!(
             app.world().get::<Room>(west).unwrap().friendly_id,
-            "east-road"
+            "foundry-gate"
         );
     }
 
@@ -604,8 +586,8 @@ mod tests {
         app.add_systems(Startup, seed_world);
         app.update();
 
-        // The tavern's brass lantern: short name, keywords, long room line,
-        // placed in the tavern with no carrier.
+        // A savsoul hair brush: short name, keywords, long room line,
+        // placed in its room with no carrier.
         let mut objects = app.world_mut().query::<(
             Entity,
             &Object,
@@ -618,20 +600,17 @@ mod tests {
             .iter(app.world())
             .map(|(_, _, nm, kw, line, ir)| (nm.0.clone(), kw.0.clone(), line.0.clone(), ir.room))
             .collect();
-        assert_eq!(found.len(), 4);
+        assert_eq!(found.len(), 3);
         let (name, keywords, line, room) = found
             .iter()
-            .find(|(name, _, _, _)| name == "brass lantern")
-            .expect("brass lantern");
-        assert_eq!(name, "brass lantern");
-        assert!(keywords.contains(&"lantern".to_string()));
-        assert_eq!(
-            line,
-            "A brass lantern rests here, its glass dusty but intact."
-        );
+            .find(|(name, _, _, _)| name == "brush")
+            .expect("brush");
+        assert_eq!(name, "brush");
+        assert!(keywords.contains(&"brush".to_string()));
+        assert_eq!(line, "a hair brush.");
         assert_eq!(
             app.world().get::<Room>(*room).unwrap().friendly_id,
-            "tavern"
+            "morlockcavea04"
         );
         let mut carried = app.world_mut().query::<&CarriedBy>();
         assert!(carried.iter(app.world()).next().is_none());

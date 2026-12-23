@@ -12,7 +12,6 @@ for a in areas:
         assert set(r['exits']) <= directions
         assert all(t in rooms for t in r['exits'].values()), r['slug']
         assert set(r.get('doors',{})) <= set(r['exits']), r['slug']
-start = next(a['starting_room'] for a in areas if a.get('starting_room'))
 def reachable(origin):
     seen, todo = set(), [origin]
     while todo:
@@ -21,12 +20,16 @@ def reachable(origin):
         seen.add(current)
         todo.extend(rooms[current]['exits'].values())
     return seen
-converted = next(a for a in areas if a['slug']=='savsoul')['rooms']
+savsoul = next(a for a in areas if a['slug']=='savsoul')
+start = savsoul['starting_room']
+converted = [r for r in savsoul['rooms'] if r['slug'] != 'death']
 assert {r['id'] for r in converted} <= reachable(start)
 assert all(start in reachable(r['id']) for r in converted)
-tavern = next(r for r in rooms.values() if r['slug']=='tavern')
+haven = next(a for a in areas if a['slug']=='haven')
+whisperwood = next(a for a in areas if a['slug']=='whisperwood')
+assert not haven.get('canonical') and not whisperwood.get('canonical')
+tavern = next(r for r in haven['rooms'] if r['id']=='C7Ee6NQVAfBr')
 gate = next(r for r in converted if r['slug']=='romainstwallgate')
-assert tavern['exits']['west']==gate['id'] and gate['exits']['east']==tavern['id']
-assert tavern['doors']['west']==gate['doors']['east']
-assert not gate['doors']['east']['open']
-print(f'PASS: {len(rooms)} rooms, {len(converted)} converted rooms reachable and returnable, reciprocal closed Savsoul door.')
+assert 'west' not in tavern['exits'] and 'west' not in tavern.get('doors',{})
+assert 'east' not in gate['exits'] and 'east' not in gate.get('doors',{})
+print(f'PASS: {len(rooms)} rooms, {len(converted)} converted rooms reachable and returnable, Haven portal removed.')
