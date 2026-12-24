@@ -17,7 +17,7 @@ pub(crate) struct Progress {
     visits: HashMap<Entity, Entity>,
     respawn: Vec<Respawn>,
 }
-struct Respawn {
+pub(crate) struct Respawn {
     at: f64,
     room: Entity,
     actor: Actor,
@@ -100,19 +100,61 @@ fn save(
     Ok(())
 }
 
-/// `None` lets ordinary NPC combat proceed. This encounter never enters a duel.
-pub(crate) fn attack(world: &mut World, actor: Entity, npc: Entity) -> Option<Result<(), String>> {
-    if !world
+fn is_marsh_archwraith(world: &World, npc: Entity) -> bool {
+    world
         .get::<GrimName>(npc)
         .is_some_and(|n| n.0.eq_ignore_ascii_case("archwraith"))
-    {
+        && world
+            .get::<InRoom>(npc)
+            .and_then(|r| world.get::<Room>(r.room))
+            .is_some_and(|r| r.friendly_id == "zombiemarsh07")
+}
+
+fn build_respawn(world: &World, npc: Entity) -> Result<Respawn, String> {
+    let room = world
+        .get::<InRoom>(npc)
+        .ok_or("The wraith is no longer here.")?
+        .room;
+    Ok(Respawn {
+        at: world.resource::<Time>().elapsed_secs_f64() + 60.0,
+        room,
+        actor: world
+            .get::<Actor>(npc)
+            .ok_or("Missing wraith data.")?
+            .clone(),
+        name: world.get::<GrimName>(npc).unwrap().0.clone(),
+        description: world
+            .get::<Description>(npc)
+            .map(|d| d.0.clone())
+            .unwrap_or_default(),
+        keywords: world
+            .get::<Keywords>(npc)
+            .map(|k| k.0.clone())
+            .unwrap_or_default(),
+        room_description: world
+            .get::<RoomDescription>(npc)
+            .map(|d| d.0.clone())
+            .unwrap_or_default(),
+    })
+}
+
+pub(crate) fn prepare_respawn(world: &World, npc: Entity) -> Option<Respawn> {
+    if !is_marsh_archwraith(world, npc) || world.get::<crate::population::Member>(npc).is_some() {
         return None;
     }
-    let in_marsh = world
-        .get::<InRoom>(npc)
-        .and_then(|r| world.get::<Room>(r.room))
-        .is_some_and(|r| r.friendly_id == "zombiemarsh07");
-    if !in_marsh {
+    build_respawn(world, npc).ok()
+}
+
+pub(crate) fn queue_respawn(world: &mut World, template: Respawn) {
+    world
+        .get_resource_or_init::<Progress>()
+        .respawn
+        .push(template);
+}
+
+/// `None` lets ordinary NPC combat proceed. This encounter never enters a duel.
+pub(crate) fn attack(world: &mut World, actor: Entity, npc: Entity) -> Option<Result<(), String>> {
+    if !is_marsh_archwraith(world, npc) {
         return None;
     }
     Some(defeat(world, actor, npc))
@@ -171,36 +213,12 @@ fn defeat(world: &mut World, actor: Entity, npc: Entity) -> Result<(), String> {
     } else {
         vec![key()]
     };
-    let room = world
-        .get::<InRoom>(npc)
-        .ok_or("The wraith is no longer here.")?
-        .room;
-    let template = Respawn {
-        at: world.resource::<Time>().elapsed_secs_f64() + 60.0,
-        room,
-        actor: world
-            .get::<Actor>(npc)
-            .ok_or("Missing wraith data.")?
-            .clone(),
-        name: world.get::<GrimName>(npc).unwrap().0.clone(),
-        description: world
-            .get::<Description>(npc)
-            .map(|d| d.0.clone())
-            .unwrap_or_default(),
-        keywords: world
-            .get::<Keywords>(npc)
-            .map(|k| k.0.clone())
-            .unwrap_or_default(),
-        room_description: world
-            .get::<RoomDescription>(npc)
-            .map(|d| d.0.clone())
-            .unwrap_or_default(),
-    };
+    let template = build_respawn(world, npc)?;
     save(world, actor, character, soul, &[dagger], &additions)?;
     let managed = world.get::<crate::population::Member>(npc).is_some();
     world.despawn(npc);
     if !managed {
-        world.resource_mut::<Progress>().respawn.push(template);
+        queue_respawn(world, template);
     }
     if crate::preferences::detail(world, actor) == crate::preferences::Detail::Brief {
         reply(world,actor,"Archwraith defeated. Savior of Royal Oak complete. XP +2000. Quest points +10. Gate key received; mist dagger consumed.");
@@ -341,5 +359,65 @@ mod trainer_tests {
         let elsewhere = world.spawn_empty().id();
         world.entity_mut(npc).insert(InRoom { room: elsewhere });
         assert!(ask(&mut world, actor, "tully for help").is_err());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use grim::Gender;
+
+    fn room(world: &mut World, friendly_id: &str) -> Entity {
+        world
+            .spawn(Room {
+                id: grim::GrimId::new(),
+                friendly_id: friendly_id.into(),
+                name: friendly_id.into(),
+                description: String::new(),
+                area: Entity::PLACEHOLDER,
+            })
+            .id()
+    }
+
+    fn creature(world: &mut World, room: Entity, name: &str) -> Entity {
+        world
+            .spawn((
+                Creature,
+                GrimName(name.into()),
+                Description(vec!["A shadowy form.".into()]),
+                Keywords(vec![name.into()]),
+                RoomDescription(format!("a {name} is here.")),
+                InRoom { room },
+                Actor {
+                    race: "wraith".into(),
+                    level: 20,
+                    gender: Gender::Neutral,
+                },
+            ))
+            .id()
+    }
+
+    #[test]
+    fn prepare_respawn_is_exclusive_to_unmanaged_marsh_archwraith() {
+        let mut world = World::new();
+        world.init_resource::<Time>();
+        let marsh = room(&mut world, "zombiemarsh07");
+        let elsewhere = room(&mut world, "zombiemarsh08");
+        let unmanaged = creature(&mut world, marsh, "Archwraith");
+        assert!(prepare_respawn(&world, unmanaged).is_some());
+
+        let managed = creature(&mut world, marsh, "archwraith");
+        world.entity_mut(managed).insert(crate::population::Member {
+            point: "marsh".into(),
+            home: marsh,
+            next_move: 0.0,
+        });
+        assert!(prepare_respawn(&world, managed).is_none());
+
+        let outside = creature(&mut world, elsewhere, "archwraith");
+        assert!(prepare_respawn(&world, outside).is_none());
+
+        let other = creature(&mut world, marsh, "rat");
+        assert!(prepare_respawn(&world, other).is_none());
     }
 }

@@ -96,3 +96,58 @@ fn dagger_quest_unlocks_the_south_gate_and_saves_rewards_once() {
         2600
     );
 }
+
+#[test]
+fn wizard_zap_respawns_unmanaged_marsh_archwraith() {
+    let mut mud = Mud::with_savage_soul();
+    let (s, _) = mud.connect();
+    for line in [
+        "zapwraith@example.com",
+        "y",
+        "secretpw",
+        "c",
+        "Zapwraith",
+        "1",
+        "human",
+        "",
+    ] {
+        let _ = mud.send(s, line);
+    }
+    mud.edit_character("Zapwraith", |c| c.roles.push(grim::Role::Admin));
+    mud.send(s, "goto savsoul:zombiemarsh07")
+        .assert_contains("Misty Ruins");
+    mud.send(s, "look").assert_contains("an archwraith");
+    mud.send(s, "zap archwraith").assert_contains("You zap");
+    mud.send(s, "zap archwraith")
+        .assert_contains("That creature is not here.");
+    assert_zap_left_quest_open(&mut mud, s);
+    mud.set_tick_step(std::time::Duration::from_secs(10));
+    let _ = mud.recv(s);
+    mud.set_tick_step(std::time::Duration::from_secs(1));
+    mud.send(s, "look").assert_contains("an archwraith");
+    mud.send(s, "zap archwraith").assert_contains("You zap");
+    assert_zap_left_quest_open(&mut mud, s);
+}
+
+fn assert_zap_left_quest_open(mud: &mut Mud, s: harness::Session) {
+    mud.send(s, "quests")
+        .assert_excludes("Savior of Royal Oak")
+        .assert_excludes("Quest points: 10");
+    mud.send(s, "inventory").assert_excludes("metal gate key");
+    let saved = mud.saved_character("Zapwraith");
+    let quests = saved
+        .game_state
+        .get("quests")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    assert!(!quests.iter().any(|q| q == "Savior of Royal Oak"));
+    assert_ne!(
+        saved
+            .game_state
+            .get("quest_points")
+            .and_then(|v| v.as_u64()),
+        Some(10)
+    );
+    assert!(!saved.inventory.iter().any(|o| o.name == "metal gate key"));
+}

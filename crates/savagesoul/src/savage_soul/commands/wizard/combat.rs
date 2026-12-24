@@ -21,7 +21,11 @@ pub(super) fn zap(world: &mut World, actor: Entity, arg: &str) -> Result<(), Str
     stop_npc_fights(world, npc, &npc_name);
     let mut soul = world.get::<SoulData>(npc).cloned().unwrap_or_default();
     soul.injury = rules::InjuryCondition::Dead;
+    let respawn = crate::royal_oak::prepare_respawn(world, npc);
     commit(world, npc, soul, None)?;
+    if let Some(template) = respawn {
+        crate::royal_oak::queue_respawn(world, template);
+    }
     reply(
         world,
         actor,
