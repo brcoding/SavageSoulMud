@@ -261,12 +261,14 @@ fn walk_to_rat(mud: &mut Mud, s: harness::Session) {
 fn doom_player_vs_rat(mud: &mut Mud, name: &str) {
     mud.edit_soul(name, |soul| {
         soul.defense_mode = "none".into();
-        soul.injury = savagesoul::savage_rules::InjuryCondition::CriticallyInjured;
+        // Uninjured. Rat wins initiative and one-shots.
+        soul.attribute_modifiers.insert("leadership".into(), -100);
         soul.attribute_modifiers.insert("defense".into(), -5);
         soul.attribute_modifiers.insert("body".into(), -3);
     });
     mud.edit_soul("rat", |soul| {
         soul.defense_mode = "none".into();
+        soul.attribute_modifiers.insert("leadership".into(), 100);
         soul.attribute_modifiers.insert("melee_attack".into(), 60);
         soul.attribute_modifiers.insert("body".into(), 60);
     });
