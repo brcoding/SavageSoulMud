@@ -83,7 +83,8 @@ pub(super) fn status(world: &mut World, actor: Entity) -> Result<(), String> {
         lines.push(note);
     }
     lines.push(
-        "Character: soulboy stats | quests | pack | gear | race | pecs | train | crafting".into(),
+        "Character: soulboy stats | quests | pack | gear | race | pecs | learn | buyoff | train | crafting"
+            .into(),
     );
     lines.push("World:     soulboy map | areas | who | where | settings | find <place> | walk <place> | stop".into());
     lines.push("Use 'soulboy help' for all commands.".into());
@@ -99,7 +100,7 @@ pub(super) fn help(world: &mut World, actor: Entity) -> Result<(), String> {
         "\
 Soulboy Help
 Overview: soulboy, soulboy status (shortcut: sb)
-Character: stats, quests, pack, gear, race, pecs, train, crafting/recipes/resources/reductions
+Character: stats, quests, pack, gear, race, pecs, learn, buyoff, train, crafting/recipes/resources/reductions
 World and Settings: map, areas, who, where, settings
 Navigation: find <place>, walk <place>, stop, autowalk <place>
 Use 'help soulboy' for full details.",
@@ -151,6 +152,12 @@ pub(super) fn dispatch(
         })),
         "train" => Some(gated(world, actor, |world, actor| {
             crate::savage_soul::run_command(world, actor, "train", rest)
+        })),
+        "learn" => Some(gated(world, actor, |world, actor| {
+            crate::savage_soul::run_command(world, actor, "learn", rest)
+        })),
+        "buyoff" => Some(gated(world, actor, |world, actor| {
+            crate::savage_soul::run_command(world, actor, "buyoff", rest)
         })),
         "crafting" | "craft" | "recipes" => Some(gated(world, actor, |world, actor| {
             crate::crafting::command(world, actor, "recipes", rest)

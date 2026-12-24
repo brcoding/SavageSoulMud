@@ -12,7 +12,9 @@ Hub and Character
   soulboy pack                   List carried items (same as inventory).
   soulboy gear                   Show wielded weapon and worn armor (same as equipment).
   soulboy race [name]            Show your species traits or browse playable races.
-  soulboy pecs                   List supported Peculiarities.
+  soulboy pecs                   Show Peculiarity budget, effects, levels, and costs.
+  soulboy learn <name>           Buy the next Peculiarity level (same as learn).
+  soulboy buyoff <name>          Buy off a species disadvantage (same as buyoff).
   soulboy train [attribute]      Show trainable attributes or spend XP on an attribute.
   soulboy crafting               Show crafting recipes (also soulboy recipes, resources, reductions).
 

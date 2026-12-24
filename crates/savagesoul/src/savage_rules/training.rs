@@ -2,42 +2,6 @@
 
 use super::*;
 
-impl Default for SoulData {
-    fn default() -> Self {
-        Self {
-            species: None,
-            vision_penalty: 0,
-            rebuild_xp: 0,
-            total_xp: 600,
-            attribute_levels: BTreeMap::new(),
-            peculiarities: BTreeMap::new(),
-            peculiarity_xp: 0,
-            attribute_modifiers: BTreeMap::new(),
-            size: 5,
-            mass: 5,
-            injury: InjuryCondition::Uninjured,
-            stunned: false,
-            unconscious: false,
-            comatose: false,
-            prone: false,
-            winded: false,
-            fatigued: false,
-            mana: 10,
-            armor_bonus: 0,
-            sharp_armor_bonus: 0,
-            armor_coverage: 0,
-            weapon: String::new(),
-            armor: String::new(),
-            token: String::new(),
-            defense_mode: "auto".into(),
-            critical_since: None,
-            critical_checks: 0,
-            stabilized: false,
-            load_kg: 0.0,
-        }
-    }
-}
-
 pub fn normalize_attribute(name: &str) -> String {
     name.trim().to_ascii_lowercase().replace([' ', '-'], "_")
 }
@@ -68,8 +32,14 @@ impl SoulData {
         let name = name
             .split_once(':')
             .map_or(name.as_str(), |(_, n)| n.trim());
+        if name.is_empty() {
+            return Err("Use learn <name> (or sb learn <name>). Type pecs to see options, effects, and costs.".into());
+        }
         if !supported_peculiarities().contains(&name) {
-            return Err("That Peculiarity is not mechanically implemented yet.".into());
+            return Err(format!(
+                "'{name}' is not an available Peculiarity. Supported: {}. Type pecs for details.",
+                supported_peculiarities().join(", ")
+            ));
         }
         if name == "quickness" && self.trait_level("no mutations") > 0 {
             return Err(
@@ -78,13 +48,26 @@ impl SoulData {
             );
         }
         let am = ["brainy", "brutish", "burly", "genteel"];
-        if am.contains(&name) && am.iter().any(|key| self.peculiarity_level(key) > 0) {
-            return Err("Only one Attribute Modifier Peculiarity is allowed.".into());
+        if am.contains(&name) {
+            if let Some(&existing) = am.iter().find(|k| self.peculiarity_level(k) > 0) {
+                let from = if self.trait_level(existing) > 0 {
+                    " from your species"
+                } else {
+                    ""
+                };
+                return Err(if existing == name {
+                    format!("You already have {name}{from} (max level 1). Only one Attribute Modifier Peculiarity is allowed.")
+                } else {
+                    format!("You cannot learn {name} because you already have {existing}{from}. Only one Attribute Modifier Peculiarity is allowed.")
+                });
+            }
         }
         let level = self.peculiarity_level(name) + 1;
         let max = if am.contains(&name) { 1 } else { 3 };
         if level > max {
-            return Err("That Peculiarity is already at its maximum implemented level.".into());
+            return Err(format!(
+                "{name} is already at its maximum level ({max}/{max})."
+            ));
         }
         let cost = if self.available_combat_levels() > 0 {
             0
@@ -92,7 +75,7 @@ impl SoulData {
             100
         };
         if cost > self.available_xp() {
-            return Err("You need a free C or 100 unspent XP.".into());
+            return Err("You have 0 free Combat slots left and need 100 unspent XP.".into());
         }
         self.peculiarity_xp += cost;
         self.peculiarities.insert(name.into(), level);
@@ -112,14 +95,18 @@ impl SoulData {
             *self.attribute_modifiers.entry((*key).into()).or_default() += value;
         }
         self.mana = self.mana.min(self.derived().mana_max);
-        Ok(format!(
-            "Learned {name} level {level} for 1 additional C{}.",
-            if cost == 100 {
-                " (purchased for 100 XP)"
-            } else {
-                ""
-            }
-        ))
+        Ok(if cost == 0 {
+            let left = self.available_combat_levels().max(0);
+            let unit = if left == 1 { "slot" } else { "slots" };
+            format!(
+                "Learned {name} level {level}/{max} (used 1 free Combat slot, {left} {unit} left)."
+            )
+        } else {
+            format!(
+                "Learned {name} level {level}/{max} (spent 100 XP, {} unspent XP left).",
+                self.available_xp()
+            )
+        })
     }
     pub fn peculiarity_level(&self, name: &str) -> u32 {
         self.peculiarities.get(name).copied().unwrap_or(0) + self.trait_level(name)
@@ -209,11 +196,22 @@ impl SoulData {
     }
     pub fn train(&mut self, name: &str) -> Result<String, String> {
         let name = normalize_attribute(name);
+        let clean = name.replace('_', " ");
+        if supported_peculiarities().contains(&clean.as_str()) {
+            return Err(format!("'{clean}' is a Peculiarity, not an attribute. Use: learn {clean} (or sb learn {clean})."));
+        }
         if name == "faith" {
-            return Err("Faith cannot be independently trained; it changes through applicable Peculiarities and effects.".into());
+            return Err("Faith cannot be independently trained. It changes through applicable Peculiarities and effects.".into());
         }
         if !ATTRIBUTES.contains(&name.as_str()) {
-            return Err("Choose one of the listed attributes.".into());
+            let list = ATTRIBUTES
+                .iter()
+                .map(|a| a.replace('_', " "))
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(format!(
+                "Unknown attribute '{clean}'. Trainable attributes: {list}."
+            ));
         }
         let old = self.attribute_levels.get(&name).copied().unwrap_or(0);
         let next = old.checked_add(1).ok_or("Attribute level overflow.")?;
