@@ -1,4 +1,4 @@
-//! Headless end-to-end harness for example-mud.
+//! Headless end-to-end harness for savagesoul.
 //!
 //! Boots the real game stack (`GrimHeadlessPlugins`) with the real world seed,
 //! but no transport: input is injected as `ConnectionInput` and every
@@ -123,15 +123,15 @@ impl Mud {
     }
 
     fn install_savage_soul(mud: &mut Self) {
-        example_mud::species::install(&mut mud.app);
+        savagesoul::species::install(&mut mud.app);
         mud.app
             .insert_resource(grim::CharacterBuildMode::SavageSoul);
         mud.app
-            .add_plugins(example_mud::savage_soul::SavageSoulPlugin);
+            .add_plugins(savagesoul::savage_soul::SavageSoulPlugin);
         // Command scenarios own fixed encounters; population behavior has its
         // own manual-clock tests rather than wandering during login fixtures.
         mud.app
-            .insert_resource(example_mud::population::PopulationEnabled(false));
+            .insert_resource(savagesoul::population::PopulationEnabled(false));
         mud.app.update();
     }
 
@@ -164,7 +164,7 @@ impl Mud {
         let _ = std::fs::remove_dir_all(&data_dir);
 
         let mut app = App::new();
-        app.insert_resource(example_mud::DisableGrapevine);
+        app.insert_resource(savagesoul::DisableGrapevine);
         app.insert_resource(PersistenceConfig {
             dir: data_dir.clone(),
         });
@@ -174,13 +174,13 @@ impl Mud {
         app.add_plugins(GrimHeadlessPlugins);
         // Area blueprints load from the filesystem; point at the repo's
         // committed data/areas so the harness world matches what ships.
-        app.insert_resource(example_mud::seed::AreaBlueprintDir(areas_dir.clone()));
-        app.add_systems(Startup, example_mud::seed::seed_world);
-        app.add_plugins(example_mud::shop::ShopPlugin);
-        app.insert_resource(example_mud::help::HelpDir(
+        app.insert_resource(savagesoul::seed::AreaBlueprintDir(areas_dir.clone()));
+        app.add_systems(Startup, savagesoul::seed::seed_world);
+        app.add_plugins(savagesoul::shop::ShopPlugin);
+        app.insert_resource(savagesoul::help::HelpDir(
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/help"),
         ));
-        app.add_plugins(example_mud::help::HelpPlugin);
+        app.add_plugins(savagesoul::help::HelpPlugin);
 
         // Run startup (seed + persistence load) and grab an output cursor before
         // any connection exists.
@@ -442,24 +442,24 @@ impl Mud {
             .is_some_and(|m| *m == grim::CharacterBuildMode::SavageSoul);
         let data_dir = self.data_dir.clone();
         let mut app = App::new();
-        app.insert_resource(example_mud::DisableGrapevine);
+        app.insert_resource(savagesoul::DisableGrapevine);
         app.insert_resource(PersistenceConfig {
             dir: data_dir.clone(),
         });
         app.init_resource::<Time>();
         app.add_plugins(GrimHeadlessPlugins);
-        app.insert_resource(example_mud::seed::AreaBlueprintDir(self.areas_dir.clone()));
-        app.add_systems(Startup, example_mud::seed::seed_world);
-        app.add_plugins(example_mud::shop::ShopPlugin);
-        app.insert_resource(example_mud::help::HelpDir(
+        app.insert_resource(savagesoul::seed::AreaBlueprintDir(self.areas_dir.clone()));
+        app.add_systems(Startup, savagesoul::seed::seed_world);
+        app.add_plugins(savagesoul::shop::ShopPlugin);
+        app.insert_resource(savagesoul::help::HelpDir(
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/help"),
         ));
-        app.add_plugins(example_mud::help::HelpPlugin);
+        app.add_plugins(savagesoul::help::HelpPlugin);
         if soul_mode {
-            example_mud::species::install(&mut app);
+            savagesoul::species::install(&mut app);
             app.insert_resource(grim::CharacterBuildMode::SavageSoul);
-            app.add_plugins(example_mud::savage_soul::SavageSoulPlugin);
-            app.insert_resource(example_mud::population::PopulationEnabled(false));
+            app.add_plugins(savagesoul::savage_soul::SavageSoulPlugin);
+            app.insert_resource(savagesoul::population::PopulationEnabled(false));
         }
         app.update();
         self.app = app;
@@ -582,12 +582,12 @@ impl Mud {
     pub fn edit_soul(
         &mut self,
         name: &str,
-        mut edit: impl FnMut(&mut example_mud::savage_rules::SoulData),
+        mut edit: impl FnMut(&mut savagesoul::savage_rules::SoulData),
     ) {
         let mut q = self
             .app
             .world_mut()
-            .query::<(&GrimName, &mut example_mud::savage_rules::SoulData)>();
+            .query::<(&GrimName, &mut savagesoul::savage_rules::SoulData)>();
         let world = self.app.world_mut();
         for (n, mut soul) in q.iter_mut(world) {
             if n.0 == name {

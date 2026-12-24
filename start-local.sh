@@ -24,4 +24,4 @@ export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.cache/savsoul-grim/target}"
 export PATH="$CARGO_HOME/bin:$PATH"
-exec cargo run --locked -p example-mud --bin savsoul
+exec cargo run --locked -p savagesoul --bin savsoul

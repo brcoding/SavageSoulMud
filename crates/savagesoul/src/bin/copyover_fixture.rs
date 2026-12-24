@@ -19,8 +19,8 @@ use std::time::Duration;
 use bevy::app::ScheduleRunnerPlugin;
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
-use example_mud::seed::{self, AreaBlueprintDir};
 use grim::{GrimDefaultPlugins, PersistenceConfig};
+use savagesoul::seed::{self, AreaBlueprintDir};
 
 fn main() {
     let port: u16 = std::env::var("GRIM_TEST_PORT")

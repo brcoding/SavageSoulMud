@@ -1,6 +1,6 @@
 mod harness;
-use example_mud::savage_rules::InjuryCondition;
 use harness::Mud;
+use savagesoul::savage_rules::InjuryCondition;
 use std::time::Duration;
 
 fn enter(mud: &mut Mud, email: &str, name: &str) -> harness::Session {
@@ -261,7 +261,7 @@ fn walk_to_rat(mud: &mut Mud, s: harness::Session) {
 fn doom_player_vs_rat(mud: &mut Mud, name: &str) {
     mud.edit_soul(name, |soul| {
         soul.defense_mode = "none".into();
-        soul.injury = example_mud::savage_rules::InjuryCondition::CriticallyInjured;
+        soul.injury = savagesoul::savage_rules::InjuryCondition::CriticallyInjured;
         soul.attribute_modifiers.insert("defense".into(), -5);
         soul.attribute_modifiers.insert("body".into(), -3);
     });

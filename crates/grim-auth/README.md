@@ -106,7 +106,7 @@ Input validation lives entirely in `src/validation.rs`: `hash_password` /
   system (`SceneSystems::InGameInput`). Because a single line can transition a
   session to `InGame`, the pre-game system records that connection in
   `grim_scene::JustEnteredWorld` (cleared each tick) so the scene system does not
-  re-dispatch the triggering line — verified by the `example-mud` login E2E
+  re-dispatch the triggering line, verified by the `savagesoul` login E2E
   scenarios.
 - `grim-auth` defines its own `SystemParam` bundles (`src/params.rs`) over the
   underlying components/resources rather than reusing the scene's, so the two

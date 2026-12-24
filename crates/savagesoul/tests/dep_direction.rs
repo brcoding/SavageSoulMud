@@ -30,7 +30,7 @@
 //!  3. §4's diagram routes `grim-world` / `grim-channel` through `grim-command`.
 //!     Reality: they do not depend on `grim-command` at all (command dispatch is
 //!     mediated by `grim-scene`); they depend on `grim-core` etc. instead.
-//!  4. The facade `grim` and the `example-mud` binary are absent from §4's
+//!  4. The facade `grim` and the `savagesoul` binary are absent from §4's
 //!     subsystem-direction diagram; both are encoded here.
 
 use std::collections::BTreeSet;
@@ -226,7 +226,7 @@ const ALLOWED_NORMAL: &[Edge] = &[
     // ── Facade + binary ────────────────────────────────────────────────────────
     // NOTE (divergence #4): absent from §4's subsystem diagram. The facade `grim`
     // depends on and re-exports every subsystem (GrimDefaultPlugins, §1/§8 step 9);
-    // nothing depends back on it. `example-mud` depends on the facade alone.
+    // nothing depends back on it. `savagesoul` depends on the facade alone.
     ("grim", "grim-core"),
     ("grim", "grim-text"),
     ("grim", "grim-command"),
@@ -263,7 +263,7 @@ const ALLOWED_NORMAL: &[Edge] = &[
     // intent events (MoveIntent, LookIntent, etc.) that the facade re-exports.
     ("grim", "grim-command-events"),
     ("grim-command-events", "grim-core"),
-    ("example-mud", "grim"),
+    ("savagesoul", "grim"),
 ];
 
 /// Internal edges expected with dependency kind **dev** (`[dev-dependencies]`).

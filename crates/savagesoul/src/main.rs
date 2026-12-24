@@ -3,8 +3,8 @@ use std::time::Duration;
 use bevy::app::ScheduleRunnerPlugin;
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
-use example_mud::seed;
 use grim::GrimDefaultPlugins;
+use savagesoul::seed;
 
 mod build_identity;
 
@@ -32,7 +32,7 @@ fn main() {
             .get(2)
             .ok_or("Missing race catalogue path".to_string())
             .and_then(|path| std::fs::read_to_string(path).map_err(|e| e.to_string()))
-            .and_then(|text| example_mud::species::Catalog::parse(&text).map(|_| ()));
+            .and_then(|text| savagesoul::species::Catalog::parse(&text).map(|_| ()));
         if let Err(error) = result {
             eprintln!("{error}");
             std::process::exit(1);
@@ -45,7 +45,7 @@ fn main() {
             .get(2)
             .ok_or("Missing creator configuration path".to_string())
             .and_then(|path| std::fs::read_to_string(path).map_err(|e| e.to_string()))
-            .and_then(|text| example_mud::creator::Settings::parse(&text).map(|_| ()));
+            .and_then(|text| savagesoul::creator::Settings::parse(&text).map(|_| ()));
         if let Err(error) = result {
             eprintln!("{error}");
             std::process::exit(1);
@@ -75,17 +75,17 @@ fn main() {
         telnet_port: 4000,
         ..Default::default()
     });
-    example_mud::species::install(&mut app);
+    savagesoul::species::install(&mut app);
     app.insert_resource(grim::CharacterBuildMode::SavageSoul);
     app.insert_resource(grim::AccessibilityOnboarding(true));
     app.insert_resource(grim::LoginVersion(build_identity::label()));
 
     // Seed the world
     app.add_systems(Startup, seed::seed_world);
-    app.add_plugins(example_mud::shop::ShopPlugin);
-    app.add_plugins(example_mud::help::HelpPlugin);
-    app.add_plugins(example_mud::intermud::IntermudPlugin);
-    app.add_plugins(example_mud::savage_soul::SavageSoulPlugin);
+    app.add_plugins(savagesoul::shop::ShopPlugin);
+    app.add_plugins(savagesoul::help::HelpPlugin);
+    app.add_plugins(savagesoul::intermud::IntermudPlugin);
+    app.add_plugins(savagesoul::savage_soul::SavageSoulPlugin);
 
     app.run();
 }

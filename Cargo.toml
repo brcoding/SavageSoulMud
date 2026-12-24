@@ -1,8 +1,8 @@
 [workspace]
 resolver = "2"
-# Bare `cargo run` / `cargo build` default to the example MUD. Whole-workspace
+# Bare `cargo run` / `cargo build` default to the Savage Soul MUD. Whole-workspace
 # operations (CI) still use `--workspace` explicitly.
-default-members = ["crates/example-mud"]
+default-members = ["crates/savagesoul"]
 members = ["crates/*"]
 
 [workspace.dependencies]

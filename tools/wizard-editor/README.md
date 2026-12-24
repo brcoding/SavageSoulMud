@@ -71,8 +71,8 @@ described under Public server access.
 - static/index.html, style.css, app.js: accessible browser editor; no CDN.
 - requirements.txt: pinned dependencies; savsoul-editor.service: user service.
 - test_editor.py: focused isolated authentication/save/validation checks.
-- ../../crates/example-mud/src/seed.rs: native validate_area_json.
-- ../../crates/example-mud/src/main.rs: --validate-area parse-only CLI.
+- ../../crates/savagesoul/src/seed.rs: native validate_area_json.
+- ../../crates/savagesoul/src/main.rs: --validate-area parse-only CLI.
 
 Run checks without touching live content:
 

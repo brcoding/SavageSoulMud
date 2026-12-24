@@ -1,5 +1,5 @@
 [package]
-name = "example-mud"
+name = "savagesoul"
 version = "0.1.0"
 edition = "2021"
 # Two bins (the MUD + the copyover test fixture); make bare `cargo run` the MUD.

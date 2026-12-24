@@ -1,4 +1,4 @@
-# `example-mud`
+# `savagesoul`
 > The vanilla GRIM game: the one binary that composes the plugins and seeds the world.
 
 **Role:** vertical — example game (the workspace's only binary)

@@ -146,7 +146,7 @@ existence is not disclosed.
 
 ## Caveats
 
-- **Port `4000` is hardcoded** in `crates/example-mud/src/main.rs`.
+- **Port `4000` is hardcoded** in `crates/savagesoul/src/main.rs`.
 - **Copyover reloads the world from scratch** — only persisted accounts/characters
   carry over, not transient world state. A character's room *is* persisted (written
   to disk on every move), so players resume where they were.

@@ -102,7 +102,7 @@ The shared render helpers in `src/formatter.rs` (`format_motd`, `format_selectio
 ---
 *Format: [`docs/README.template.md`](../../docs/README.template.md). Improve over time.*
 
-`help [topic]` parses to `Command::Help`; the game-local `example-mud::help::HelpPlugin` supplies editable documentation. `commands` continues to list registered verbs.
+`help [topic]` parses to `Command::Help`. The game-local `savagesoul::help::HelpPlugin` supplies editable documentation. `commands` continues to list registered verbs.
 
 Royal Oak container intents preserve directional open/close. Non-directional open/close dispatch game object interactions; `get ... from ...`, desk inspection and note reading route through SavageSoul for the game-local desk handler. Other desk/note looks fall back to the ordinary Look event.
 

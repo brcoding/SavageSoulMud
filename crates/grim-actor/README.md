@@ -116,7 +116,7 @@ Non-component types this crate defines.
 ---
 *Format: [`docs/README.template.md`](../../docs/README.template.md). Improve over time.*
 
-Credit balances persist in `StoredCharacter` as a single `u64` integer. New characters start with 1,000 credits; old files without `credits` default to 1,000. An explicit zero balance stays zero. The Savsoul shop commands are composed by `example-mud`.
+Credit balances persist in `StoredCharacter` as a single `u64` integer. New characters start with 1,000 credits; old files without `credits` default to 1,000. An explicit zero balance stays zero. The Savsoul shop commands are composed by `savagesoul`.
 
 `Character.game_state` and `StoredCharacter.game_state` provide a namespaced map of JSON values for game plugins. The engine preserves all entries through login, normal saves, and copyover without depending on game-specific types. Older saves default to an empty map. Savage Soul uses the `savage_soul` key; explicit existing credit balances remain unchanged.
 

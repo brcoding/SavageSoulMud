@@ -36,7 +36,7 @@ deferred (ARCHITECTURE.md §8). See CONTEXT.md.
 | `grim-object` | Things: `Object` marker + `CarriedBy` carrier link (ground = `InRoom`, carried = `CarriedBy`, never both) + verbs (`get`/`drop`/`inventory`/`give`/`steal`, `ItemEvent`/`TransferEvent` facts rendered per-recipient by `grim-scene`, pack block on being-look). Packs snapshot whole per instance into the character file (`persist`); ground regrows from seed. `ObjectPlugin`. Depends on `grim-actor`, never the reverse |
 | `grim-persistence` | `PersistencePlugin`: account/character load + save-on-disconnect |
 | `grim` | Facade: depends on and re-exports every subsystem; `GrimDefaultPlugins` group. No code of its own |
-| `example-mud` | Binary (`crates/example-mud`): `GrimDefaultPlugins` + world seed |
+| `savagesoul` | Binary (`crates/savagesoul`): `GrimDefaultPlugins` + world seed |
 
 ## Crate Map (Target)
 

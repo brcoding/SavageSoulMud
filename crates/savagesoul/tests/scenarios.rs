@@ -1,4 +1,4 @@
-//! End-to-end scenarios for example-mud, driven through the headless harness.
+//! End-to-end scenarios for savagesoul, driven through the headless harness.
 //!
 //! Each test boots a fresh MUD (isolated temp data dir) and drives it as a
 //! telnet user would — creating accounts, characters, moving, talking — then

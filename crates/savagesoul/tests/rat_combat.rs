@@ -141,7 +141,7 @@ fn assert_rat_prototypes() {
     for room in a["rooms"].as_array().unwrap() {
         if let Some(mobs) = room["npcs"].as_array() {
             for rat in mobs.iter().filter(|n| n["name"] == "rat") {
-                let soul: example_mud::savage_rules::SoulData =
+                let soul: savagesoul::savage_rules::SoulData =
                     serde_json::from_value(rat["soul"].clone()).unwrap();
                 assert_eq!(soul.size, 0);
                 assert_eq!(soul.mass, 0);

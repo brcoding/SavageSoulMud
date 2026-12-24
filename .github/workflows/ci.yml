@@ -58,7 +58,7 @@ jobs:
         run: cargo check --locked --workspace
       - name: Character rules and structured sign-in
         run: |
-          cargo test --locked -p example-mud --lib savage_rules
+          cargo test --locked -p savagesoul --lib savage_rules
           cargo test --locked -p grim-auth --lib structured_login
       - name: Check website sources
         run: |
@@ -113,7 +113,7 @@ jobs:
           rustup show active-toolchain
           rustup target add x86_64-unknown-linux-musl
       - name: Build compatible server executable
-        run: cargo build --locked --release -p example-mud --bin savsoul --target x86_64-unknown-linux-musl
+        run: cargo build --locked --release -p savagesoul --bin savsoul --target x86_64-unknown-linux-musl
       - name: Verify static linking
         run: |
           test "$(target/x86_64-unknown-linux-musl/release/savsoul --version)" = "$SAVSOUL_VERSION (${SAVSOUL_REVISION:0:12})"

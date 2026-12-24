@@ -31,8 +31,8 @@ Run the executable from Linux storage, including under WSL. Do not execute it
 from a network-backed drive such as P:; `start-local.sh` creates a private Linux runtime image.
 
 ```sh
-cargo build --locked --release -p example-mud --bin savsoul
-cargo run --locked -p example-mud --bin savsoul
+cargo build --locked --release -p savagesoul --bin savsoul
+cargo run --locked -p savagesoul --bin savsoul
 ```
 
 The plain MUD listens on port 4000. TLS and supporting web/network services have
@@ -50,7 +50,7 @@ Preserve data/mudlet-map-ids.json to keep Mudlet room numbers stable.
 
 ## Documentation
 
-- [Engine and game components](crates/example-mud/README.md)
+- [Engine and game components](crates/savagesoul/README.md)
 - [Wizard editor](tools/wizard-editor/README.md)
 - [Mudlet authentication and maps](tools/mudlet/README.md)
 - [Recovery and conversion notes](migration/)
