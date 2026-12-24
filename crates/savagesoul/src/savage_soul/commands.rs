@@ -5,7 +5,7 @@ mod display;
 mod equip;
 mod wizard;
 pub(crate) use display::equipment_display;
-pub(super) use display::{get_from, score};
+pub(super) use display::{get_from, pecs_display, score};
 use equip::{equip_item, remove_item};
 pub(super) use wizard::wizard_command;
 
@@ -306,7 +306,7 @@ fn dispatch_immediate(
             return Ok(true);
         }
         "pecs" => {
-            reply(world,actor,format!("Mechanically supported Peculiarities: {}.\nUse learn <name>; XP-earned Combat levels are used first. Other rulebook Peculiarities are not enabled yet.",rules::supported_peculiarities().join(", ")));
+            reply(world, actor, pecs_display(soul));
             return Ok(true);
         }
         "train" if arg.is_empty() => {

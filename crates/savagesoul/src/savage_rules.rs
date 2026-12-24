@@ -104,6 +104,42 @@ pub struct SoulData {
     pub load_kg: f64,
 }
 
+impl Default for SoulData {
+    fn default() -> Self {
+        Self {
+            species: None,
+            vision_penalty: 0,
+            rebuild_xp: 0,
+            total_xp: 600,
+            attribute_levels: BTreeMap::new(),
+            peculiarities: BTreeMap::new(),
+            peculiarity_xp: 0,
+            attribute_modifiers: BTreeMap::new(),
+            size: 5,
+            mass: 5,
+            injury: InjuryCondition::Uninjured,
+            stunned: false,
+            unconscious: false,
+            comatose: false,
+            prone: false,
+            winded: false,
+            fatigued: false,
+            mana: 10,
+            armor_bonus: 0,
+            sharp_armor_bonus: 0,
+            armor_coverage: 0,
+            weapon: String::new(),
+            armor: String::new(),
+            token: String::new(),
+            defense_mode: "auto".into(),
+            critical_since: None,
+            critical_checks: 0,
+            stabilized: false,
+            load_kg: 0.0,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct DerivedStats {
     pub strength: i32,
@@ -218,7 +254,46 @@ mod tests {
         assert!(s.learn("quickness").is_ok());
         assert_eq!(s.available_xp(), 500);
         assert_eq!(s.derived().quickness, 6);
-        assert!(s.train("faith").is_err());
+        let faith = s.train("faith").unwrap_err();
+        assert_eq!(
+            faith,
+            "Faith cannot be independently trained. It changes through applicable Peculiarities and effects."
+        );
+        assert!(!faith.contains(';'));
+    }
+    #[test]
+    fn learn_slot_copy_costs_and_refusals() {
+        let mut s = SoulData::default();
+        assert!(s.learn("quickness").unwrap().contains("2 slots left"));
+        assert!(s.learn("brutish").unwrap().contains("1 slot left"));
+        let brainy = s.learn("brainy").unwrap_err();
+        assert!(brainy.contains("brutish"));
+        assert!(!brainy.contains("from your species"));
+        assert!(s.learn("quickness").unwrap().contains("0 slots left"));
+        let paid = s.learn("quickness").unwrap();
+        assert!(paid.contains("spent 100 XP"));
+        assert_eq!(
+            s.learn("quickness").unwrap_err(),
+            "quickness is already at its maximum level (3/3)."
+        );
+        assert_eq!(
+            s.train("unarmed fighter").unwrap_err(),
+            "'unarmed fighter' is a Peculiarity, not an attribute. Use: learn unarmed fighter (or sb learn unarmed fighter)."
+        );
+        let mut broke = SoulData::default();
+        broke.train("body").unwrap();
+        broke.train("body").unwrap();
+        broke.train("intellect").unwrap();
+        broke.train("intellect").unwrap();
+        broke.train("intellect").unwrap();
+        assert_eq!(broke.available_xp(), 0);
+        broke.learn("quickness").unwrap();
+        broke.learn("quickness").unwrap();
+        broke.learn("quickness").unwrap();
+        assert_eq!(
+            broke.learn("unarmed fighter").unwrap_err(),
+            "You have 0 free Combat slots left and need 100 unspent XP."
+        );
     }
     #[test]
     fn xp_cost_and_cap() {
