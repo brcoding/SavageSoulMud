@@ -670,12 +670,11 @@
     "id": "c075a7d8a465",
     "slug": "romainstwallgate",
     "name": "Royal Oak Wall Gate",
-    "description": "A large wall fashioned of overturned cars, road signs, garbage, and twisted metal parts to the south to form a gate. To the north a few buildings can be seen down a broken asphalt road.\nA weathered Savsoul door to the east leads back to Haven.",
+    "description": "A large wall fashioned of overturned cars, road signs, garbage, and twisted metal parts to the south to form a gate. To the north a few buildings can be seen down a broken asphalt road.",
     "exits": {
       "north": "6e3f3acd2688",
       "west": "238009a5cbde",
-      "south": "80aa08c140e0",
-      "east": "C7Ee6NQVAfBr"
+      "south": "80aa08c140e0"
     },
     "scenery": [
       {
@@ -715,15 +714,6 @@
       }
     ],
     "doors": {
-      "east": {
-        "name": "the Savsoul door",
-        "keywords": [
-          "savsoul door",
-          "savsoul",
-          "portal"
-        ],
-        "open": false
-      },
       "south": {
         "name": "the south city gate",
         "keywords": [

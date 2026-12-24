@@ -54,20 +54,6 @@ if overrides_file.exists():
     for key, override in overrides.items():
         if key not in existing_slugs and all(field in override for field in ('id', 'slug', 'name', 'description', 'exits')):
             rooms.append(override.copy())
-haven_file=ROOT/'data'/'areas'/'haven.json'
-haven=json.loads(haven_file.read_text())
-haven.pop('starting_room',None)
-tavern=next(r for r in haven['rooms'] if r['slug']=='tavern')
-gate=next(r for r in rooms if r['slug']==slug('ROMainStWallGate'))
-door={'name':'the Savsoul door','keywords':['savsoul door','savsoul','portal'],'open':False}
-tavern['exits']['west']=gate['id']
-tavern['doors']['west']=door
-portal_text = '\nA weathered Savsoul door stands to the west, opening onto Royal Oak.'
-if portal_text not in tavern['description']: tavern['description'] += portal_text
-gate['exits']['east']=tavern['id']
-gate['doors']={'east':door}
-gate['description'] += '\nA weathered Savsoul door to the east leads back to Haven.'
-haven_file.write_text(json.dumps(haven,indent=2)+'\n')
 (ROOT/'data'/'areas'/'savsoul.json').write_text(json.dumps({'id':ident('area'),'slug':'savsoul','name':'Savsoul: Royal Oak','canonical':True,'starting_room':ident('start'),'rooms':rooms},indent=2)+'\n')
 (ROOT/'migration'/'room-map.json').write_text(json.dumps(review,indent=2)+'\n')
 print(f'Converted {len(rooms)} public rooms; archived {len(system)} system rooms; source snapshot: {archive}')

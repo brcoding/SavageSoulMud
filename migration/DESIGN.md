@@ -5,7 +5,7 @@ reachable from the default Haven start.
 
 Constraints checked: docs/ARCHITECTURE.md (binary composes; retain plugin boundaries),
 CONTEXT.md (canonical blueprints, stable identity), ADR-0001 (12-character base62
-IDs and canonical cross-area exit resolution), example-mud README/seed.rs
+IDs and canonical cross-area exit resolution), savagesoul README/seed.rs
 (filesystem JSON seeds), AGENTS.md (test changes and keep owning documentation current).
 No subsystem or ADR change is needed.
 

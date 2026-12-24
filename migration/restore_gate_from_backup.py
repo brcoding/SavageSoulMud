@@ -30,8 +30,8 @@ for name in names:
  if name=='ROMainStWallGate':exits['south']=gid('ROSouthRoad01')
  fields={'name':value(s,'SetShort'),'description':value(s,'SetDayLong') or value(s,'SetLong'),'exits':exits,'scenery':scenery(s)}
  if name=='ROMainStWallGate':
-  if 'east' in old.get('exits',{}):fields['exits']['east']=old['exits']['east'];fields['description']+='\nA weathered Savsoul door to the east leads back to Haven.'
-  fields['doors']=dict(old.get('doors',{}));fields['doors']['south']={'name':'the south city gate','keywords':['gate','city gate','south gate'],'open':False}
+  fields['doors']={k:v for k,v in old.get('doors',{}).items() if k!='east'}
+  fields['doors']['south']={'name':'the south city gate','keywords':['gate','city gate','south gate'],'open':False}
  if name=='ROSouthRoad01':fields['doors']={'north':{'name':'the south city gate','keywords':['gate','city gate','north gate'],'open':False}}
  if name=='ROGateSystem':
   fields['scenery']=[x for x in fields['scenery'] if 'terminal' not in x['keywords']]

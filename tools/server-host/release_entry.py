@@ -51,11 +51,12 @@ def regular_path(root, name):
 def website_name(name):
     vendor = {'vendor/addon-fit.js', 'vendor/addon-fit-LICENSE', 'vendor/VERSIONS.json',
               'vendor/xterm.css', 'vendor/xterm.js', 'vendor/xterm-LICENSE'}
-    root = re.match(r'^[a-z][a-z0-9.-]*\.(?:html|css|js)$', name)
+    root = re.match(r'^[a-z][a-z0-9.-]*\.(?:html|css|js)\Z', name)
     asset = re.match(
-        r'^(?:images|plan|muddocs)/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:html|png|jpg|jpeg|gif|webp|svg|ico)$',
+        r'^(?:images|plan|muddocs)/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:html|png|jpg|jpeg|gif|webp|svg|ico)\Z',
         name)
-    return name in vendor or bool(root) or bool(asset)
+    mudlet = re.match(r'^mudlet/[A-Za-z0-9][A-Za-z0-9._-]*\.mpackage\Z', name)
+    return name in vendor or bool(root) or bool(asset) or bool(mudlet)
 
 
 def public_content(path):

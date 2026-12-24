@@ -14,7 +14,7 @@ use grim_core::events::{LoginAnnounce, LogoutAnnounce};
 use grim_networking::{ConnectionOutput, ConnectionResumed, DisconnectRequest};
 use grim_world::{ClassRegistry, RaceRegistry};
 
-use crate::command::process_command_queue;
+use crate::command::{handle_engine_info_commands, process_command_queue};
 use crate::idle::{check_idle, touch_sessions_on_input, IdleConfig};
 use crate::input::handle_ingame_input;
 use crate::item_output::{format_item_events, format_look_pack, format_transfer_events};
@@ -142,6 +142,7 @@ impl Plugin for ScenePlugin {
                     // is never re-flagged in the same tick.
                     check_idle.after(SceneSystems::InGameInput),
                     process_command_queue,
+                    handle_engine_info_commands.in_set(SceneSystems::Output),
                     format_output.in_set(SceneSystems::Output),
                     format_item_events.in_set(SceneSystems::Output),
                     format_transfer_events.in_set(SceneSystems::Output),

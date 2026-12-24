@@ -136,6 +136,19 @@
     "file": "conditions.md"
   },
   {
+    "id": "regenerate",
+    "title": "Death and regeneration",
+    "category": "Character",
+    "aliases": [
+      "die",
+      "resurrection",
+      "phoenix token",
+      "resurrection token"
+    ],
+    "wizard": false,
+    "file": "regenerate.md"
+  },
+  {
     "id": "load",
     "title": "Carried load and equipment",
     "category": "Guides",
@@ -625,6 +638,38 @@
     "file": "awardxp.md"
   },
   {
+    "id": "awardcredits",
+    "title": "Granting credits",
+    "category": "Wizard",
+    "aliases": [],
+    "wizard": true,
+    "file": "awardcredits.md"
+  },
+  {
+    "id": "createitem",
+    "title": "Creating items",
+    "category": "Wizard",
+    "aliases": [],
+    "wizard": true,
+    "file": "createitem.md"
+  },
+  {
+    "id": "zap",
+    "title": "Zapping a creature",
+    "category": "Wizard",
+    "aliases": [],
+    "wizard": true,
+    "file": "zap.md"
+  },
+  {
+    "id": "peace",
+    "title": "Stopping combat in a room",
+    "category": "Wizard",
+    "aliases": [],
+    "wizard": true,
+    "file": "peace.md"
+  },
+  {
     "id": "goto",
     "title": "Wizard teleport",
     "category": "Wizard",
@@ -1037,13 +1082,19 @@
   },
   {
     "id": "soulboy",
-    "title": "Soulboy search and auto-walk",
+    "title": "Soulboy personal hub and navigation",
     "category": "Interface",
     "aliases": [
       "autowalk",
       "navigation",
       "soulboy find",
-      "soulboy walk"
+      "soulboy walk",
+      "soulboy stats",
+      "soulboy quests",
+      "soulboy help",
+      "data pad",
+      "pad",
+      "sb"
     ],
     "file": "soulboy.md",
     "wizard": false

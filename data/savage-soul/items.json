@@ -2357,5 +2357,28 @@
     "sharp_armor_bonus": 6,
     "armor_coverage": 6,
     "min_size": 5
+  },
+  {
+    "name": "Phoenix Resurrection Token",
+    "keywords": [
+      "token",
+      "resurrection token",
+      "phoenix token",
+      "phoenix resurrection token",
+      "resurrection",
+      "phoenix",
+      "charm"
+    ],
+    "price": 15000,
+    "sell_price": 7500,
+    "weight_kg": 0.1,
+    "kind": "token",
+    "damage_modifier": 0,
+    "attack_bonus": 0,
+    "sharp": false,
+    "armor_bonus": 0,
+    "sharp_armor_bonus": 0,
+    "armor_coverage": 0,
+    "min_size": 0
   }
 ]

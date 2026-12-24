@@ -1,6 +1,6 @@
 # Zebedee / inetd adapter
 
-Implementation: crates/example-mud/src/zebedee.rs. `register(app)` installs a Startup worker and Update pump; `command(world, actor, arg)` handles game-local verbs. Root command registration uses `zebedee` and `i2`.
+Implementation: crates/savagesoul/src/zebedee.rs. `register(app)` installs a Startup worker and Update pump. `command(world, actor, arg)` handles game-local verbs. Root command registration uses `zebedee` and `i2`.
 
 Configuration is authored data/zebedee.json. `enabled`, literal bind endpoint, mud_name, advertised_port, peers [{name,host,port}], channels are explicit. Restart/copyover reloads it. The initial official MorgenGrauen peer is pinned to 89.58.11.82 UDP 4246. Never accept arbitrary incoming host-list advertisements as trusted peers. Add verified peers deliberately. Peer names match case-insensitively. Source IP and declared NAME/UDP must match one configured peer; many inetd implementations send from a different UDP source port, so the source port itself is not pinned.
 

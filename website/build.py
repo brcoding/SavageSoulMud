@@ -1,7 +1,7 @@
 """Build the public static site. Edit page content here and presentation in site.css."""
 from pathlib import Path
 from html import escape, unescape
-import re, shutil
+import importlib.util, re, shutil
 
 ROOT=Path(__file__).resolve().parent
 OUT=ROOT/'dist'
@@ -54,6 +54,9 @@ def build():
     for name in ['terminal.js','terminal.css']:shutil.copyfile(ROOT/name,OUT/name)
     shutil.copytree(ROOT/'vendor',OUT/'vendor',dirs_exist_ok=True)
     for folder in ('images','plan','muddocs'):shutil.copytree(ROOT/folder,OUT/folder,dirs_exist_ok=True)
+    spec=importlib.util.spec_from_file_location('build_package',ROOT.parent/'tools/mudlet/build_package.py')
+    package=importlib.util.module_from_spec(spec);spec.loader.exec_module(package)
+    package.build(ROOT.parent,OUT/'mudlet'/'SavsoulMapper.mpackage')
     print('Built',len(pages)+1,'pages and shared stylesheet.')
 
 if __name__=='__main__':build()

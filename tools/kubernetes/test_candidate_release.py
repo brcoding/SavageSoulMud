@@ -213,6 +213,22 @@ class CandidateReleaseTests(unittest.TestCase):
         self.assertTrue((self.public / 'guide').is_dir())
         self.assertEqual((self.public / 'guide' / 'index.html').read_text(), 'release one index')
 
+    def test_publishes_mapper_package_without_touching_map(self):
+        self.write(self.public, 'mudlet/savsoul.xml', 'client package')
+        self.write(self.stage, 'public/mudlet/SavsoulMapper.mpackage', 'mapper package')
+        self.new = self._manifest(self.stage, 'b' * 40, '1.0.1')
+        package = self.public / 'mudlet' / 'SavsoulMapper.mpackage'
+        self.wait_services.side_effect = [RuntimeError('bad editor'), None]
+        with self.assertRaisesRegex(RuntimeError, 'bad editor'):
+            self.tx.execute(self.stage, self.new)
+        self.assertFalse(package.exists())
+        self.assertEqual((self.public / 'mudlet/savsoul.xml').read_text(), 'client package')
+        self.wait_services.side_effect = None
+        self.tx.execute(self.stage, self.new)
+        self.assertEqual(package.read_text(), 'mapper package')
+        self.assertEqual(package.stat().st_mode & 0o777, 0o640)
+        self.assertEqual((self.public / 'mudlet/savsoul.xml').read_text(), 'client package')
+
     def test_removed_bridge_module_requires_restart(self):
         self.write(self.root, 'tools/web-terminal/obsolete.py', 'old module')
         self.old['files']['tools/web-terminal/obsolete.py'] = files.digest(

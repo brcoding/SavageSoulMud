@@ -2,7 +2,7 @@
   "id": "XUVi15m2nDVf",
   "slug": "whisperwood",
   "name": "Whisperwood",
-  "canonical": true,
+  "canonical": false,
   "rooms": [
     {
       "id": "PCjTmircfbBy",

@@ -18,6 +18,8 @@ grim-actor = { path = "../grim-actor" }
 grim-channel = { path = "../grim-channel" }
 grim-config = { path = "../grim-config" }
 grim-object = { path = "../grim-object" }
+grim-death = { path = "../grim-death" }
+grim-navigation = { path = "../grim-navigation" }
 grim-persistence = { path = "../grim-persistence" }
 grim-script = { path = "../grim-script" }
 grim-social = { path = "../grim-social" }

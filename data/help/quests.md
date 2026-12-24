@@ -21,4 +21,4 @@ After Heavy Fabrication, quests lists Master of the Southfield Foundry as comple
 Royal Oak
 Nurse Sue in the medical center hub gives a Soulboy. The upstairs desk holds the mist dagger. Wielding it against the Archwraith completes Savior of Royal Oak. The south gate then needs the Soulboy. The gate terminal can complete Escape from Royal Oak. See help wraith, help hack, and help royal-oak-gate.
 
-Completed quest names and quest points also appear on activate soulboy.
+Completed quest names and quest points also appear on soulboy and soulboy quests. activate soulboy also works.

@@ -211,10 +211,10 @@
       "quest_name": null,
       "unlock_summary": "\n{yUnlocks Tier 1 recipes{x: steel billets, copper coils, power drill, arc welder, rotary saw, and starter Foundry gear.",
       "stage_title": "\nStage 1 of 3: Powered Bench\n",
-      "summary": "{WGather yard salvage, craft Powered Bench parts, and deliver them{x at the {bHUB console{x.\n",
+      "summary": "{WGather yard salvage, craft Powered Bench parts, and deliver them{x at the HUB console.\n",
       "goals": [
         {
-          "text": "{WAcquire a starter tool{x (buy from Quartermaster Wren or craft at the Work Bench)",
+          "text": "{WAcquire a starter tool{x: salvage prybar, scrap hatchet, iron pickaxe, or soldering iron (buy from Quartermaster Wren or craft at the Work Bench)",
           "location": "{bFoundry Supply Crib{x (south from Concourse) or {bWork Bench{x (Foundry Concourse)\n",
           "check": {
             "kind": "carried_any",
@@ -268,7 +268,7 @@
         {
           "place": "{bFoundry Supply Crib{x",
           "directions": "south from Concourse",
-          "details": "Quartermaster Wren sells starter tools."
+          "details": "Quartermaster Wren sells starter tools (salvage prybar, scrap hatchet, iron pickaxe, soldering iron)."
         },
         {
           "place": "{bOuter Salvage Yard{x",
@@ -303,13 +303,13 @@
       "credits": 750,
       "quest_points": 5,
       "quest_name": null,
-      "unlock_summary": "Unlocks Tier 2 recipes: titanium ingots, alloy plates, plasma cutter, auto-extractor rig, power maul, and composite armor.",
-      "stage_title": "Stage 2 of 3: Automated Assembly",
-      "summary": "Upgrade to a Tier 1 power tool, craft Automated Assembly parts, and deliver them at the HUB console.",
+      "unlock_summary": "\n{yUnlocks Tier 2 recipes{x: titanium ingots, alloy plates, plasma cutter, auto-extractor rig, power maul, and composite armor.",
+      "stage_title": "\nStage 2 of 3: Automated Assembly\n",
+      "summary": "{WUpgrade to a Tier 1 power tool, craft Automated Assembly parts, and deliver them{x at the HUB console.\n",
       "goals": [
         {
-          "text": "Upgrade to a Tier 1 power tool (arc welder, power drill, or rotary saw)",
-          "location": "Assembly Floor (west from Concourse) at Pressing Table or Foundry Bandsaw",
+          "text": "{WUpgrade to a Tier 1 power tool{x (arc welder, power drill, or rotary saw)",
+          "location": "{bAssembly Floor{x (west from Concourse) at {bPressing Table{x or {bFoundry Bandsaw{x\n",
           "check": {
             "kind": "carried_any",
             "items": [
@@ -320,8 +320,8 @@
           }
         },
         {
-          "text": "Craft 2 reinforced frames (smelt steel billets at Arc Smelter, press with iron plates and lumber planks)",
-          "location": "Arc Smelter and Pressing Table on Assembly Floor (west from Concourse)",
+          "text": "{WCraft 2 reinforced frames{x (smelt steel billets at Arc Smelter, press with iron plates and lumber planks)",
+          "location": "{bArc Smelter{x and {bPressing Table{x on {bAssembly Floor{x (west from Concourse)\n",
           "check": {
             "kind": "deliverable",
             "item": "reinforced-frame",
@@ -329,8 +329,8 @@
           }
         },
         {
-          "text": "Craft 3 circuit boards (make copper coils and press with iron plates, or salvage from Capacitor Ruin)",
-          "location": "Pressing Table on Assembly Floor (west) or Capacitor Ruin (west, west, south, east)",
+          "text": "{WCraft 3 circuit boards{x (make copper coils and press with iron plates, or salvage from Capacitor Ruin)",
+          "location": "{bPressing Table{x on {bAssembly Floor{x (west) or {bCapacitor Ruin{x (west, west, south, east)\n",
           "check": {
             "kind": "deliverable",
             "item": "circuit-board",
@@ -338,8 +338,8 @@
           }
         },
         {
-          "text": "Craft 2 motor assemblies (gather power cells in Capacitor Ruin with soldering iron, weld servo motors and copper coils)",
-          "location": "Capacitor Ruin (west, west, south, east) and Pressing Table on Assembly Floor (west)",
+          "text": "{WCraft 2 motor assemblies{x (gather power cells in Capacitor Ruin with soldering iron, weld servo motors and copper coils)",
+          "location": "{bCapacitor Ruin{x (west, west, south, east) and {bPressing Table{x on {bAssembly Floor{x (west)\n",
           "check": {
             "kind": "deliverable",
             "item": "motor-assembly",
@@ -349,27 +349,27 @@
       ],
       "locations": [
         {
-          "place": "Foundry Concourse",
+          "place": "{bFoundry Concourse{x",
           "directions": "hub of the works",
           "details": "Work Bench, HUB Milestone Console, and Foreman Rigs. Deliver here."
         },
         {
-          "place": "Assembly Floor",
+          "place": "{bAssembly Floor{x",
           "directions": "west from Concourse",
           "details": "Arc Smelter, Pressing Table, and Foundry Bandsaw."
         },
         {
-          "place": "Heavy Fabrication Bay",
+          "place": "{bHeavy Fabrication Bay{x",
           "directions": "west, west from Concourse",
           "details": "Path toward the quarry and capacitor rooms."
         },
         {
-          "place": "Deep Quarry Trench",
+          "place": "{bDeep Quarry Trench{x",
           "directions": "west, west, south from Concourse",
           "details": "Path east to Capacitor Ruin. Quarry drones."
         },
         {
-          "place": "Capacitor Ruin",
+          "place": "{bCapacitor Ruin{x",
           "directions": "west, west, south, east from Concourse",
           "details": "Live capacitor bank, power cells, and circuit boards. Arc sentinels."
         }
@@ -387,13 +387,13 @@
       "credits": 2000,
       "quest_points": 10,
       "quest_name": "Master of the Southfield Foundry",
-      "unlock_summary": "Unlocks Tier 3 apex builds: overclocked flux core, Artificer Exo-Blade, Titan Foundry Exo-Suit, and repeatable supply contracts.",
-      "stage_title": "Stage 3 of 3: Heavy Fabrication",
-      "summary": "Craft Heavy Fabrication parts and flux crystals, then deliver them at the HUB console.",
+      "unlock_summary": "\n{yUnlocks Tier 3 apex builds{x: overclocked flux core, Artificer Exo-Blade, Titan Foundry Exo-Suit, and repeatable supply contracts.",
+      "stage_title": "\nStage 3 of 3: Heavy Fabrication\n",
+      "summary": "{WCraft Heavy Fabrication parts and flux crystals, then deliver them{x at the HUB console.\n",
       "goals": [
         {
-          "text": "Craft a Tier 2 plasma cutter at the Plasma Forge with arc welder, or an auto-extractor rig at the Heavy Assembler with power drill",
-          "location": "Plasma Forge and Heavy Assembler in Heavy Fabrication Bay (west, west from Concourse)",
+          "text": "{WCraft a Tier 2 plasma cutter{x at the Plasma Forge with arc welder, or an {Wauto-extractor rig{x at the Heavy Assembler with power drill",
+          "location": "{bPlasma Forge{x and {bHeavy Assembler{x in {bHeavy Fabrication Bay{x (west, west from Concourse)\n",
           "check": {
             "kind": "carried_any",
             "items": [
@@ -403,8 +403,8 @@
           }
         },
         {
-          "text": "Craft 4 alloy plates (mine titanium ore in Deep Quarry Trench with iron pickaxe+, smelt titanium ingots at Arc Smelter, assemble with steel billets)",
-          "location": "Deep Quarry Trench (west, west, south), Arc Smelter (west), Heavy Assembler (west, west)",
+          "text": "{WCraft 4 alloy plates{x (mine titanium ore in Deep Quarry Trench with iron pickaxe+, smelt titanium ingots at Arc Smelter, assemble with steel billets)",
+          "location": "{bDeep Quarry Trench{x (west, west, south), {bArc Smelter{x (west), {bHeavy Assembler{x (west, west)\n",
           "check": {
             "kind": "deliverable",
             "item": "alloy-plate",
@@ -412,8 +412,8 @@
           }
         },
         {
-          "text": "Craft 2 control units (combine circuit boards, power cells, and copper coils at Heavy Assembler with arc welder)",
-          "location": "Capacitor Ruin (west, west, south, east) and Heavy Fabrication Bay (west, west)",
+          "text": "{WCraft 2 control units{x (combine circuit boards, power cells, and copper coils at Heavy Assembler with arc welder)",
+          "location": "{bCapacitor Ruin{x (west, west, south, east) and {bHeavy Fabrication Bay{x (west, west)\n",
           "check": {
             "kind": "deliverable",
             "item": "control-unit",
@@ -421,8 +421,8 @@
           }
         },
         {
-          "text": "Craft 2 hydraulic press modules (combine alloy plates and motor assemblies at Heavy Assembler with power drill)",
-          "location": "Heavy Fabrication Bay (west, west from Concourse)",
+          "text": "{WCraft 2 hydraulic press modules{x (combine alloy plates and motor assemblies at Heavy Assembler with power drill)",
+          "location": "{bHeavy Fabrication Bay{x (west, west from Concourse)\n",
           "check": {
             "kind": "deliverable",
             "item": "hydraulic-press-module",
@@ -430,8 +430,8 @@
           }
         },
         {
-          "text": "Gather 2 flux crystals (extract from overcharged conduits with power drill or plasma cutter)",
-          "location": "Reactor Conduit Vault (west, west, south, east, east from Concourse)",
+          "text": "{WGather 2 flux crystals{x (extract from overcharged conduits with power drill or plasma cutter)",
+          "location": "{bReactor Conduit Vault{x (west, west, south, east, east from Concourse)\n",
           "check": {
             "kind": "deliverable",
             "item": "flux-crystal",
@@ -441,32 +441,32 @@
       ],
       "locations": [
         {
-          "place": "Foundry Concourse",
+          "place": "{bFoundry Concourse{x",
           "directions": "hub of the works",
           "details": "HUB Milestone Console. Deliver here."
         },
         {
-          "place": "Assembly Floor",
+          "place": "{bAssembly Floor{x",
           "directions": "west from Concourse",
           "details": "Arc Smelter for titanium ingots and steel billets."
         },
         {
-          "place": "Heavy Fabrication Bay",
+          "place": "{bHeavy Fabrication Bay{x",
           "directions": "west, west from Concourse",
           "details": "Plasma Forge crafts plasma cutter with arc welder. Heavy Assembler crafts auto-extractor rig with power drill."
         },
         {
-          "place": "Deep Quarry Trench",
+          "place": "{bDeep Quarry Trench{x",
           "directions": "west, west, south from Concourse",
           "details": "Titanium ore outcrop. Needs iron pickaxe or better. Quarry drones."
         },
         {
-          "place": "Capacitor Ruin",
+          "place": "{bCapacitor Ruin{x",
           "directions": "west, west, south, east from Concourse",
           "details": "Power cells for control units. Arc sentinels."
         },
         {
-          "place": "Reactor Conduit Vault",
+          "place": "{bReactor Conduit Vault{x",
           "directions": "west, west, south, east, east from Concourse",
           "details": "Overcharged conduits for flux crystals. Heavy loader bots."
         }
@@ -482,25 +482,25 @@
     },
     "xp": 150,
     "credits": 600,
-    "summary": "Repeat the Foundry Supply Shipment at the HUB console, and craft Tier 3 apex builds at the Plasma Forge in Heavy Fabrication Bay.",
+    "summary": "{WRepeat the Foundry Supply Shipment{x at the HUB console, and craft Tier 3 apex builds at the Plasma Forge in Heavy Fabrication Bay.\n",
     "locations": [
       {
-        "place": "Heavy Fabrication Bay",
+        "place": "{bHeavy Fabrication Bay{x",
         "directions": "west, west from Concourse",
         "details": "Heavy Assembler for contract parts. Plasma Forge for apex gear such as the flux core, Artificer Exo-Blade, and Titan Foundry Exo-Suit."
       },
       {
-        "place": "Assembly Floor",
+        "place": "{bAssembly Floor{x",
         "directions": "west from Concourse",
         "details": "Arc Smelter and Pressing Table for frames, billets, and coils."
       },
       {
-        "place": "Capacitor Ruin and Deep Quarry Trench",
+        "place": "{bCapacitor Ruin{x and {bDeep Quarry Trench{x",
         "directions": "west, west, south, then east or stay south",
         "details": "Power cells, circuit boards, and titanium ore for alloy plates."
       },
       {
-        "place": "HUB Milestone Console",
+        "place": "{bHUB Milestone Console{x",
         "directions": "Foundry Concourse",
         "details": "Deliver the Foundry Supply Shipment here."
       }

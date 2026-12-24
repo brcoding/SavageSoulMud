@@ -269,7 +269,34 @@
           "room_description": "Nurse Sue Rodgers is here.",
           "race": "human",
           "gender": "female",
-          "level": 100
+          "level": 100,
+          "shop": {
+            "stock": [
+              {
+                "item": {
+                  "condition": {
+                    "quality": 100
+                  },
+                  "name": "Phoenix Resurrection Token",
+                  "description": [
+                    "A gleaming high-quality Phoenix Resurrection Token linked to Royal Oak med-bay telemetry. Wear it so that upon death it teleports your corpse to the Royal Oak Med Room, fully restores you there, and burns out."
+                  ],
+                  "keywords": [
+                    "token",
+                    "resurrection token",
+                    "phoenix token",
+                    "phoenix resurrection token",
+                    "resurrection",
+                    "phoenix",
+                    "charm"
+                  ],
+                  "room_description": "A gleaming Phoenix Resurrection Token lies here."
+                },
+                "buy_price": 15000,
+                "sell_price": 7500
+              }
+            ]
+          }
         }
       ]
     },
@@ -979,12 +1006,11 @@
       "id": "c075a7d8a465",
       "slug": "romainstwallgate",
       "name": "Royal Oak Wall Gate",
-      "description": "A large wall fashioned of overturned cars, road signs, garbage, and twisted metal parts to the south to form a gate. To the north a few buildings can be seen down a broken asphalt road.\nA weathered Savsoul door to the east leads back to Haven.",
+      "description": "A large wall fashioned of overturned cars, road signs, garbage, and twisted metal parts to the south to form a gate. To the north a few buildings can be seen down a broken asphalt road.",
       "exits": {
         "north": "6e3f3acd2688",
         "west": "238009a5cbde",
-        "south": "80aa08c140e0",
-        "east": "C7Ee6NQVAfBr"
+        "south": "80aa08c140e0"
       },
       "scenery": [
         {
@@ -1024,15 +1050,6 @@
         }
       ],
       "doors": {
-        "east": {
-          "name": "the Savsoul door",
-          "keywords": [
-            "savsoul door",
-            "savsoul",
-            "portal"
-          ],
-          "open": false
-        },
         "south": {
           "name": "the south city gate",
           "keywords": [
@@ -8503,6 +8520,15 @@
       ],
       "npcs": [],
       "objects": []
+    },
+    {
+      "id": "d3a7c011f00d",
+      "slug": "death",
+      "name": "Off the Mortal Coil",
+      "description": "YOU ARE DEAD!\nYou are in a formless void without substance and outside time.\nA voice whispers: \"You may choose to regenerate into a new body here.\"",
+      "exits": {},
+      "scenery": [],
+      "npcs": []
     }
   ],
   "starting_room": "4817dbfbbaa8"

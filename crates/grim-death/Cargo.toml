@@ -1,0 +1,16 @@
+[package]
+name = "grim-death"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+grim-core = { path = "../grim-core" }
+grim-world = { path = "../grim-world" }
+grim-actor = { path = "../grim-actor" }
+grim-object = { path = "../grim-object" }
+grim-persistence = { path = "../grim-persistence" }
+bevy = { workspace = true, default-features = false }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+chrono = { workspace = true }

@@ -14,7 +14,7 @@ with exactly those meanings.
 
 ## 1. The binary composes; the libraries provide
 
-`crates/example-mud` is the only binary in this workspace. Everything else is a
+`crates/savagesoul` is the only binary in this workspace. Everything else is a
 library. A MUD author's own binary looks the same.
 
 GRIM core is deliberately light: the floor is the least you need to boot a
@@ -143,7 +143,7 @@ plugin registering five scenes. That is correct and not a violation.
 | `grim-persistence` | `PersistencePlugin` | account/character save and load, player aliases, channel toggles |
 | `grim-script` | `ScriptPlugin` | sandboxed Lua triggers: scripted mob reactions on room entry/exit; layers on `grim-actor` (transition events) + `grim-channel` (mob speech), never the reverse |
 | `grim` | — | facade: re-exports and the D&D default plugin group (`GrimDefaultPlugins`) |
-| `example-mud` | *binary* | composition and world seed |
+| `savagesoul` | *binary* | composition and world seed |
 
 Dependency direction:
 
@@ -563,7 +563,7 @@ Scene **output policy** (§5.3). Channels need no rule of their own.
 
 ## 8. Current state
 
-Fourteen crates exist: `example-mud`, `grim`, `grim-core`, `grim-color`,
+Fourteen crates exist: `savagesoul`, `grim`, `grim-core`, `grim-color`,
 `grim-text`, `grim-command`, `grim-networking`, `grim-networking-telnet`,
 `grim-scene`, `grim-auth`, `grim-world`, `grim-actor`, `grim-channel`,
 `grim-persistence`.
@@ -576,7 +576,7 @@ redesigns were deliberately deferred rather than done blind — see
 
 ### Done
 
-- **`crates/example-mud` is the binary.** `src/main.rs` and `src/seed.rs` moved out of
+- **`crates/savagesoul` is the binary.** `src/main.rs` and `src/seed.rs` moved out of
   the workspace root. Note that the root `Cargo.toml` had no `[package]` section, so
   those files were **never compiled** — the binary this document described was not a
   build target. It is one now.
@@ -658,7 +658,7 @@ redesigns were deliberately deferred rather than done blind — see
   (`SocialPlugin` → `ChannelPlugin`).
 - **Step 9 — facade inversion.** `grim` depends on the subsystems, re-exports them, and
   provides `GrimDefaultPlugins`; `grim-scene` and `grim-networking-telnet` no longer
-  depend on the facade. `example-mud` depends on `grim` alone.
+  depend on the facade. `savagesoul` depends on `grim` alone.
 
 ### Placement Phase 2a
 
@@ -774,7 +774,7 @@ see is interaction: a unit test of `grim-command` never learns that
 
 ### End-to-end tests — the whole engine composed
 
-`crates/example-mud/tests/` boots the **real** stack a player would hit and
+`crates/savagesoul/tests/` boots the **real** stack a player would hit and
 drives it from the outside. The harness (`tests/harness`) is deliberately
 **message-level, not socket-level**: it adds `GrimHeadlessPlugins` — the exact
 plugin set `GrimDefaultPlugins` ships, minus the transport — injects
@@ -819,7 +819,7 @@ before driving a player through it.
 A few behaviours are *inherently* socket- and process-level and cannot be
 exercised by the headless harness. **Copyover** (below) is the current example:
 it forks + execs the compiled binary and passes live socket fds over a unix
-socket. `crates/example-mud/tests/copyover.rs` therefore spawns the real
+socket. `crates/savagesoul/tests/copyover.rs` therefore spawns the real
 `copyover_fixture` binary, connects a real `TcpStream`, and asserts the same
 socket survives a `SIGUSR2` restart. This tier is Unix-only and slower; reach for
 it only when a feature genuinely crosses the process/socket boundary — otherwise
