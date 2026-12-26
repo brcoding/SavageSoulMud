@@ -285,6 +285,17 @@ pub(super) fn best_tool(
             used = Some(entry.tool.clone());
         }
     }
+    if used.is_none() {
+        for req in &node.required_tools {
+            let carried = pack.iter().any(|(_, i)| {
+                !crate::crafting::expired(i) && crate::crafting::matches_item(catalog, i, req)
+            });
+            if carried {
+                used = Some(req.clone());
+                break;
+            }
+        }
+    }
     (best, used)
 }
 
@@ -310,44 +321,6 @@ pub(super) fn snapshot(world: &World, actor: Entity) -> Result<StoredCharacter, 
         world.get::<Actor>(actor).ok_or("Missing character data.")?,
         &character,
     ))
-}
-
-pub(super) fn harvest_reply(
-    node: &Node,
-    catalog: &crate::crafting::Catalog,
-    yielded: usize,
-    tool: Option<String>,
-    bonus_hit: bool,
-    pack: &[(Entity, grim::StoredObject)],
-    bonus: usize,
-) -> String {
-    let mut text = format!(
-        "{}. You gather {yielded} {}.",
-        node.harvest_text,
-        crate::crafting::display(catalog, &node.item)
-    );
-    if let Some(id) = tool {
-        text.push_str(&format!(
-            " You use {}.",
-            crate::crafting::display(catalog, &id)
-        ));
-    }
-    if bonus_hit && !node.bonus_text.is_empty() {
-        text.push(' ');
-        text.push_str(&node.bonus_text);
-    }
-    if let Some(tip) = node.tool_bonuses.iter().find(|t| {
-        t.bonus > bonus
-            && !pack
-                .iter()
-                .any(|(_, i)| crate::crafting::matches_item(catalog, i, &t.tool))
-    }) {
-        text.push_str(&format!(
-            " A {} would increase your yield.",
-            crate::crafting::display(catalog, &tip.tool)
-        ));
-    }
-    text
 }
 
 pub(super) fn persist_delivery(
@@ -475,6 +448,193 @@ mod tests {
             item("salvage-prybar", "salvage prybar"),
         )];
         assert_eq!(best_tool(&catalog, &pry_only, &node()).0, 1);
+    }
+
+    #[test]
+    fn harvest_reply_names_only_the_stronger_tool() {
+        let mut catalog = crate::crafting::Catalog::default();
+        catalog
+            .items
+            .insert("scrap-iron".into(), item("scrap-iron", "scrap iron"));
+        catalog
+            .items
+            .insert("arc-welder".into(), item("arc-welder", "arc welder"));
+        catalog.items.insert(
+            "salvage-prybar".into(),
+            item("salvage-prybar", "salvage prybar"),
+        );
+        let mut n = node();
+        n.tool_bonuses = vec![
+            ToolBonus {
+                tool: "arc-welder".into(),
+                bonus: 2,
+            },
+            ToolBonus {
+                tool: "salvage-prybar".into(),
+                bonus: 1,
+            },
+        ];
+        let pack = vec![
+            (
+                Entity::from_bits(1),
+                item("salvage-prybar", "salvage prybar"),
+            ),
+            (Entity::from_bits(2), item("arc-welder", "arc welder")),
+        ];
+        let (bonus, tool) = best_tool(&catalog, &pack, &n);
+        assert_eq!(tool.as_deref(), Some("arc-welder"));
+        let text = gather::harvest_reply(
+            &n,
+            &catalog,
+            &pack,
+            gather::HarvestReport {
+                yielded: 3,
+                tool,
+                passive_tool: None,
+                bonus_hit: false,
+                bonus,
+            },
+        );
+        assert!(text.contains("You use arc welder."), "{text}");
+        assert!(!text.contains("salvage prybar"), "{text}");
+        assert!(!text.contains("bare-handed"), "{text}");
+    }
+
+    fn catalog_with(ids: &[(&str, &str)]) -> crate::crafting::Catalog {
+        let mut catalog = crate::crafting::Catalog::default();
+        for (id, name) in ids {
+            catalog.items.insert((*id).into(), item(id, name));
+        }
+        catalog
+    }
+
+    fn pack_of(ids: &[(&str, &str)]) -> Vec<(Entity, StoredObject)> {
+        ids.iter()
+            .enumerate()
+            .map(|(n, (id, name))| (Entity::from_bits((n + 1) as u64), item(id, name)))
+            .collect()
+    }
+
+    fn deep_node(
+        required: &[&str],
+        bonuses: &[(&str, usize)],
+        harvest: &str,
+        product: &str,
+    ) -> Node {
+        Node {
+            name: harvest.into(),
+            item: product.into(),
+            base_yield: 1,
+            cooldown_seconds: 18,
+            required_tools: required.iter().map(|s| (*s).to_string()).collect(),
+            tool_bonuses: bonuses
+                .iter()
+                .map(|(tool, bonus)| ToolBonus {
+                    tool: (*tool).into(),
+                    bonus: *bonus,
+                })
+                .collect(),
+            bonus_chance_pct: 0,
+            bonus_item: None,
+            harvest_text: harvest.into(),
+            bonus_text: String::new(),
+        }
+    }
+
+    fn reply_for(
+        node: &Node,
+        catalog: &crate::crafting::Catalog,
+        pack: &[(Entity, StoredObject)],
+        passive: Option<&str>,
+    ) -> String {
+        let (bonus, tool) = best_tool(catalog, pack, node);
+        gather::harvest_reply(
+            node,
+            catalog,
+            pack,
+            gather::HarvestReport {
+                yielded: harvest_yield(node.base_yield, bonus, passive.is_some()),
+                tool,
+                passive_tool: passive,
+                bonus_hit: false,
+                bonus,
+            },
+        )
+    }
+
+    #[test]
+    fn deep_nodes_name_the_required_tool() {
+        let catalog = catalog_with(&[
+            ("titanium-ore", "titanium ore"),
+            ("iron-pickaxe", "iron pickaxe"),
+            ("power-drill", "power drill"),
+            ("plasma-cutter", "plasma cutter"),
+            ("power-cell", "power cell"),
+            ("soldering-iron", "soldering iron"),
+            ("arc-welder", "arc welder"),
+            ("flux-crystal", "flux crystal"),
+            ("auto-extractor-rig", "auto-extractor rig"),
+            ("scrap-iron", "scrap iron"),
+        ]);
+        let titanium = deep_node(
+            &["iron-pickaxe", "power-drill", "plasma-cutter"],
+            &[("plasma-cutter", 2), ("power-drill", 1)],
+            "You carve heavy ore from the titanium outcrop",
+            "titanium-ore",
+        );
+        let pick = pack_of(&[("iron-pickaxe", "iron pickaxe")]);
+        let (bonus, tool) = best_tool(&catalog, &pick, &titanium);
+        assert_eq!(bonus, 0);
+        assert_eq!(tool.as_deref(), Some("iron-pickaxe"));
+        let text = reply_for(&titanium, &catalog, &pick, None);
+        assert!(text.contains("You use iron pickaxe."), "{text}");
+        assert!(!text.contains("bare-handed"), "{text}");
+        let pick_rig = pack_of(&[
+            ("iron-pickaxe", "iron pickaxe"),
+            ("auto-extractor-rig", "auto-extractor rig"),
+        ]);
+        let text = reply_for(&titanium, &catalog, &pick_rig, Some("auto-extractor-rig"));
+        assert!(
+            text.contains("You use iron pickaxe. Your auto-extractor rig adds 1 yield."),
+            "{text}"
+        );
+        assert!(!text.contains("bare-handed"), "{text}");
+
+        let capacitor = deep_node(
+            &["soldering-iron", "arc-welder", "plasma-cutter"],
+            &[("plasma-cutter", 2), ("arc-welder", 1)],
+            "You pull a charged cell from the capacitor bank",
+            "power-cell",
+        );
+        let iron = pack_of(&[("soldering-iron", "soldering iron")]);
+        let text = reply_for(&capacitor, &catalog, &iron, None);
+        assert!(text.contains("You use soldering iron."), "{text}");
+        assert!(!text.contains("bare-handed"), "{text}");
+
+        let conduit = deep_node(
+            &["power-drill", "plasma-cutter"],
+            &[("plasma-cutter", 2)],
+            "You extract a glowing crystal from the overcharged conduit",
+            "flux-crystal",
+        );
+        let drill = pack_of(&[("power-drill", "power drill")]);
+        let text = reply_for(&conduit, &catalog, &drill, None);
+        assert!(text.contains("You use power drill."), "{text}");
+        assert!(!text.contains("bare-handed"), "{text}");
+    }
+
+    #[test]
+    fn outer_node_bare_handed_with_auto_extractor() {
+        let catalog = catalog_with(&[
+            ("scrap-iron", "scrap iron"),
+            ("auto-extractor-rig", "auto-extractor rig"),
+        ]);
+        let pack = pack_of(&[("auto-extractor-rig", "auto-extractor rig")]);
+        let text = reply_for(&node(), &catalog, &pack, Some("auto-extractor-rig"));
+        assert!(
+            text.contains("You gather bare-handed. Your auto-extractor rig adds 1 yield."),
+            "{text}"
+        );
     }
 
     fn character() -> Character {

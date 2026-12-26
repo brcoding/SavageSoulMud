@@ -18,6 +18,7 @@ const GAME_WORDS: &[&str] = &[
     "learn",
     "wield",
     "wear",
+    "hold",
     "remove",
     "attack",
     "kill",
@@ -116,6 +117,19 @@ pub(crate) fn register(app: &mut App) {
     registry.replace("close", |rest| door(rest, false));
     registry.replace("tell", tell);
     registry.replace("whisper", tell);
+    registry.replace("equipment", equipment);
+    registry.replace("eq", equipment);
+}
+
+fn equipment(rest: &str) -> Option<Command> {
+    if rest.is_empty() {
+        Some(Command::Equipment)
+    } else {
+        Some(Command::SavageSoul {
+            verb: "equip".into(),
+            arg: rest.into(),
+        })
+    }
 }
 
 fn get(rest: &str) -> Option<Command> {
@@ -409,6 +423,42 @@ mod tests {
             Some(Command::Move {
                 direction: Cardinal::South
             })
+        );
+    }
+
+    #[test]
+    fn equip_hold_and_engine_prefixes_resolve() {
+        let mut app = App::new();
+        app.add_plugins(grim::GrimHeadlessPlugins);
+        register(&mut app);
+        let registry = app.world().resource::<CommandRegistry<Command>>();
+        assert_eq!(
+            registry.resolve("e", ""),
+            Some(Command::Move {
+                direction: Cardinal::East
+            })
+        );
+        assert_eq!(registry.resolve("eq", ""), Some(Command::Equipment));
+        assert_eq!(registry.resolve("equip", ""), Some(Command::Equipment));
+        assert_eq!(registry.resolve("equipment", ""), Some(Command::Equipment));
+        assert!(
+            matches!(registry.resolve("eq", "pickaxe"), Some(Command::SavageSoul { verb, arg }) if verb == "equip" && arg == "pickaxe")
+        );
+        assert!(
+            matches!(registry.resolve("equip", "pickaxe"), Some(Command::SavageSoul { verb, arg }) if verb == "equip" && arg == "pickaxe")
+        );
+        assert!(
+            matches!(registry.resolve("equipment", "pickaxe"), Some(Command::SavageSoul { verb, arg }) if verb == "equip" && arg == "pickaxe")
+        );
+        assert!(matches!(
+            registry.resolve("h", ""),
+            Some(Command::Help { .. })
+        ));
+        assert!(
+            matches!(registry.resolve("hold", "pickaxe"), Some(Command::SavageSoul { verb, arg }) if verb == "hold" && arg == "pickaxe")
+        );
+        assert!(
+            matches!(registry.resolve("ho", "pickaxe"), Some(Command::SavageSoul { verb, arg }) if verb == "hold" && arg == "pickaxe")
         );
     }
 }

@@ -160,7 +160,8 @@ fn gather_yield_tools_cooldown_and_reboot() {
     mud.send(s, "goto foundry-works:foundry-salvage-yard")
         .assert_contains("Outer Salvage Yard");
     mud.send(s, "gather hull")
-        .assert_contains("You gather 1 scrap iron");
+        .assert_contains("You gather 1 scrap iron")
+        .assert_contains("You gather bare-handed.");
     assert_eq!(count(&mud, "Gather", "scrap-iron"), 1);
     mud.send(s, "gather hull").assert_contains("cooling down");
     wait_node(&mut mud, s);
@@ -174,7 +175,9 @@ fn gather_yield_tools_cooldown_and_reboot() {
     mud.send(s, "goto foundry-works:foundry-salvage-yard")
         .assert_contains("Outer Salvage Yard");
     mud.send(s, "gather hull")
-        .assert_contains("You gather 2 scrap iron");
+        .assert_contains("You gather 2 scrap iron")
+        .assert_contains("You use salvage prybar.")
+        .assert_excludes("bare-handed");
     assert_eq!(count(&mud, "Gather", "scrap-iron"), 3);
     wait_node(&mut mud, s);
     s = stash(
@@ -187,7 +190,9 @@ fn gather_yield_tools_cooldown_and_reboot() {
     mud.send(s, "goto foundry-works:foundry-salvage-yard")
         .assert_contains("Outer Salvage Yard");
     mud.send(s, "gather hull")
-        .assert_contains("You gather 3 scrap iron");
+        .assert_contains("You gather 3 scrap iron")
+        .assert_contains("You use salvage prybar.")
+        .assert_contains("Your auto-extractor rig adds 1 yield.");
     assert_eq!(count(&mud, "Gather", "scrap-iron"), 6);
     let _ = mud.send(s, "quit");
     mud.disconnect(s);
@@ -195,6 +200,55 @@ fn gather_yield_tools_cooldown_and_reboot() {
     let s = relog(&mut mud, "gather@example.com");
     assert_eq!(count(&mud, "Gather", "scrap-iron"), 6);
     mud.send(s, "inventory").assert_contains("scrap iron");
+}
+
+#[test]
+fn deep_nodes_name_floor_required_tools() {
+    let mut mud = Mud::with_savage_soul();
+    let mut s = login(&mut mud, "floor@example.com", "Floor");
+    let cases = [
+        (
+            "foundry-works:foundry-deep-quarry",
+            "Deep Quarry Trench",
+            "iron-pickaxe",
+            "iron pickaxe",
+            "drop pickaxe",
+            "gather outcrop",
+        ),
+        (
+            "foundry-works:foundry-capacitor-ruin",
+            "Capacitor Ruin",
+            "soldering-iron",
+            "soldering iron",
+            "drop soldering iron",
+            "gather bank",
+        ),
+        (
+            "foundry-works:foundry-reactor-vault",
+            "Reactor Conduit Vault",
+            "power-drill",
+            "power drill",
+            "drop power drill",
+            "gather conduit",
+        ),
+        (
+            "foundry-works:foundry-slag-pit",
+            "Slag Pit Nest",
+            "iron-pickaxe",
+            "iron pickaxe",
+            "drop pickaxe",
+            "gather vent",
+        ),
+    ];
+    for (room, place, id, name, drop, gather) in cases {
+        s = stash(&mut mud, s, "floor@example.com", "Floor", &[(id, name, 1)]);
+        mud.send(s, &format!("goto {room}")).assert_contains(place);
+        mud.send(s, drop)
+            .assert_contains(&format!("You drop {name}"));
+        mud.send(s, gather)
+            .assert_contains(&format!("You use {name}."))
+            .assert_excludes("bare-handed");
+    }
 }
 
 #[test]
@@ -1385,6 +1439,81 @@ fn replacement_slip_leaves_another_players_floor_slip() {
     mud.send(a, "get slip")
         .assert_contains("You pick up")
         .assert_contains("battered work slip");
+}
+
+#[test]
+fn equip_hold_and_pack_tools_from_wren() {
+    let mut mud = Mud::with_savage_soul();
+    let mut s = login(&mut mud, "equip@example.com", "Equipper");
+    mud.send(s, "goto foundry-works:foundry-store")
+        .assert_contains("Foundry Supply Crib");
+    mud.send(s, "buy pickaxe").assert_contains("You buy");
+    mud.send(s, "wield pickaxe")
+        .assert_contains("You wield iron pickaxe");
+    mud.send(s, "remove weapon")
+        .assert_contains("Equipment removed");
+    mud.send(s, "hold pickaxe")
+        .assert_contains("You wield iron pickaxe");
+    mud.send(s, "remove weapon")
+        .assert_contains("Equipment removed");
+    mud.send(s, "equip pickaxe")
+        .assert_contains("You wield iron pickaxe");
+    mud.send(s, "equip")
+        .assert_contains("Wielding: iron pickaxe");
+    mud.send(s, "eq").assert_contains("Wielding: iron pickaxe");
+    s = stash(
+        &mut mud,
+        s,
+        "equip@example.com",
+        "Equipper",
+        &[("scrapper-vest", "scrapper vest", 1)],
+    );
+    mud.send(s, "equip vest")
+        .assert_contains("You wear scrapper vest");
+    mud.send(s, "goto foundry-works:foundry-store")
+        .assert_contains("Foundry Supply Crib");
+    mud.send(s, "buy soldering iron").assert_contains("You buy");
+    for cmd in [
+        "wield soldering iron",
+        "hold soldering iron",
+        "equip soldering iron",
+    ] {
+        mud.send(s, cmd)
+            .assert_contains("works automatically from your pack and does not need to be equipped.")
+            .assert_excludes("equipment definition");
+    }
+    mud.send(s, "buy iron plate").assert_contains("You buy");
+    mud.send(s, "equip iron plate")
+        .assert_contains("You cannot equip iron plate.");
+    let mismatch =
+        "Use wield, hold, or equip for a weapon, wear or equip for armor, and wear, hold, or equip for a token.";
+    mud.send(s, "hold vest")
+        .assert_contains(mismatch)
+        .assert_contains("wear")
+        .assert_contains("equip");
+    mud.send(s, "wear pickaxe").assert_contains(mismatch);
+    mud.send(s, "createitem Phoenix Resurrection Token")
+        .assert_contains("Created 1x Phoenix Resurrection Token");
+    mud.send(s, "hold token")
+        .assert_contains("You wear Phoenix Resurrection Token");
+    mud.send(s, "remove token")
+        .assert_contains("Equipment removed");
+    mud.send(s, "equip token")
+        .assert_contains("You wear Phoenix Resurrection Token");
+    mud.edit_soul("Equipper", |soul| soul.size = 1);
+    mud.send(s, "hold pickaxe")
+        .assert_contains("iron pickaxe requires Size 2 or greater.");
+    mud.send(s, "equip pickaxe")
+        .assert_contains("iron pickaxe requires Size 2 or greater.");
+    mud.edit_soul("Equipper", |soul| soul.size = 5);
+    mud.set_tick_step(std::time::Duration::from_millis(100));
+    fortify_duel(&mut mud, "Equipper", "scrap skitterer");
+    start_combat(&mut mud, s);
+    mud.send(s, "equip pickaxe")
+        .assert_contains("Finish combat before changing your build or equipment.");
+    mud.send(s, "hold pickaxe")
+        .assert_contains("Finish combat before changing your build or equipment.");
+    let _ = mud.send(s, "stop");
 }
 
 #[test]

@@ -154,6 +154,22 @@ fn is_tool(ctx: &Ctx, item: &StoredObject, sets: &Sets) -> bool {
     is_foundry_tool(ctx, item, sets) || is_craft_tool(ctx, item, sets)
 }
 
+pub(crate) fn is_pack_tool(world: &World, item: &StoredObject) -> bool {
+    let craft = crate::crafting::load(world).ok();
+    let foundry = crate::foundry::load(world).ok();
+    let ctx = Ctx {
+        gear: &[],
+        craft: craft.as_ref(),
+        foundry: foundry.as_ref(),
+        weapon: "",
+        armor: "",
+        token: "",
+    };
+    let mut ids = foundry_tool_ids(&ctx);
+    ids.extend(craft_tool_ids(&ctx));
+    matches_ids(&ctx, item, &ids)
+}
+
 fn is_key(ctx: &Ctx, item: &StoredObject, sets: &Sets) -> bool {
     if item.name.eq_ignore_ascii_case("soulboy")
         || item.name.eq_ignore_ascii_case("battered work slip")
