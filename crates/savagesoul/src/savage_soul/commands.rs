@@ -58,7 +58,7 @@ pub(crate) fn run_command(
         return Err("You cannot act in your current condition. A wizard can use soulheal.".into());
     }
     if [
-        "train", "learn", "buyoff", "wield", "wear", "remove", "exchange", "rest",
+        "train", "learn", "buyoff", "wield", "wear", "equip", "hold", "remove", "exchange", "rest",
     ]
     .contains(&verb)
         && world
@@ -93,7 +93,7 @@ pub(crate) fn run_command(
             soul.defense_mode = arg.into();
             format!("Defense set to {arg}. Active defense discards a Ready token when available.")
         }
-        "wield" | "wear" => equip_item(world, actor, verb, arg, &mut soul)?,
+        "wield" | "wear" | "equip" | "hold" => equip_item(world, actor, verb, arg, &mut soul)?,
         "remove" => remove_item(&mut soul, arg)?,
         "task" => return attempt_task(world, actor, arg, &soul),
         "attack" | "kill" | "trample" | "stomp" => {

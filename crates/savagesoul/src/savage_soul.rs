@@ -93,10 +93,7 @@ impl Plugin for SavageSoulPlugin {
             .get_resource::<crate::seed::AreaBlueprintDir>()
             .map(|d| d.0.parent().unwrap_or(&d.0).join("savage-soul/items.json"))
             .unwrap_or_else(|| "data/savage-soul/items.json".into());
-        let catalog = std::fs::read(&dir)
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default();
+        let catalog = load_equipment_catalog(&dir);
         crate::game_commands::register(app);
         preferences::register(app);
         crate::zebedee::register(app);
@@ -138,6 +135,22 @@ impl Plugin for SavageSoulPlugin {
             );
     }
 }
+pub(crate) fn load_equipment_catalog(path: &std::path::Path) -> Vec<Equipment> {
+    match std::fs::read(path) {
+        Ok(bytes) => match serde_json::from_slice::<Vec<Equipment>>(&bytes) {
+            Ok(items) => items,
+            Err(e) => {
+                bevy::log::error!("failed to parse equipment catalog {}: {e}", path.display());
+                Vec::new()
+            }
+        },
+        Err(e) => {
+            bevy::log::error!("failed to read equipment catalog {}: {e}", path.display());
+            Vec::new()
+        }
+    }
+}
+
 fn reply(world: &mut World, actor: Entity, text: impl Into<String>) {
     world.write_message(InfoMessage {
         target: actor,
@@ -332,5 +345,28 @@ mod defense_narration_tests {
             avoided_strike(&avoided(true, 11), &defender, false, "artrell", 1)
                 .contains("roll clear")
         );
+    }
+}
+
+#[cfg(test)]
+mod catalog_tests {
+    use super::*;
+
+    #[test]
+    fn load_equipment_catalog_reads_foundry_tools_and_rejects_bad_files() {
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../data/savage-soul/items.json");
+        let catalog = load_equipment_catalog(&path);
+        for name in ["iron pickaxe", "salvage prybar", "scrap hatchet"] {
+            assert!(catalog.iter().any(|g| g.name == name), "missing {name}");
+        }
+        assert!(load_equipment_catalog(std::path::Path::new(
+            "data/savage-soul/missing-items.json"
+        ))
+        .is_empty());
+        let bad = std::env::temp_dir().join("savsoul-bad-items.json");
+        std::fs::write(&bad, b"{not json").unwrap();
+        assert!(load_equipment_catalog(&bad).is_empty());
+        let _ = std::fs::remove_file(&bad);
     }
 }

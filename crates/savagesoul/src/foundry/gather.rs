@@ -3,6 +3,57 @@ use super::*;
 use grim::components::{Description, Keywords, Name as GrimName, RoomDescription};
 use grim::{CarriedBy, InRoom, Object, StoredObject};
 
+pub(super) struct HarvestReport<'a> {
+    pub yielded: usize,
+    pub tool: Option<String>,
+    pub passive_tool: Option<&'a str>,
+    pub bonus_hit: bool,
+    pub bonus: usize,
+}
+
+pub(super) fn harvest_reply(
+    node: &Node,
+    catalog: &crate::crafting::Catalog,
+    pack: &[(Entity, grim::StoredObject)],
+    report: HarvestReport<'_>,
+) -> String {
+    let mut text = format!(
+        "{}. You gather {} {}.",
+        node.harvest_text,
+        report.yielded,
+        crate::crafting::display(catalog, &node.item)
+    );
+    match &report.tool {
+        Some(id) => text.push_str(&format!(
+            " You use {}.",
+            crate::crafting::display(catalog, id)
+        )),
+        None => text.push_str(" You gather bare-handed."),
+    }
+    if let Some(id) = report.passive_tool {
+        text.push_str(&format!(
+            " Your {} adds 1 yield.",
+            crate::crafting::display(catalog, id)
+        ));
+    }
+    if report.bonus_hit && !node.bonus_text.is_empty() {
+        text.push(' ');
+        text.push_str(&node.bonus_text);
+    }
+    if let Some(tip) = node.tool_bonuses.iter().find(|t| {
+        t.bonus > report.bonus
+            && !pack
+                .iter()
+                .any(|(_, i)| crate::crafting::matches_item(catalog, i, &t.tool))
+    }) {
+        text.push_str(&format!(
+            " A {} would increase your yield.",
+            crate::crafting::display(catalog, &tip.tool)
+        ));
+    }
+    text
+}
+
 pub(super) fn gather_node(world: &mut World, actor: Entity, arg: &str) -> Result<(), String> {
     ready(world, actor, "gather")?;
     let foundry = load(world)?;
@@ -11,8 +62,9 @@ pub(super) fn gather_node(world: &mut World, actor: Entity, arg: &str) -> Result
     let (node_id, node) = select_node(world, room, arg, &foundry)?;
     check_cooldown(world, actor, room, &node_id)?;
     let pack = crate::shop::held(world, actor);
-    require_tools(world, room, &catalog, &pack, node)?;
+    let required = require_tools(world, room, &catalog, &pack, node)?;
     let (bonus, tool) = best_tool(&catalog, &pack, node);
+    let tool = tool.or(required);
     let passive = pack.iter().any(|(_, i)| {
         !crate::crafting::expired(i)
             && crate::crafting::matches_item(&catalog, i, &foundry.passive_bonus_tool)
@@ -38,7 +90,18 @@ pub(super) fn gather_node(world: &mut World, actor: Entity, arg: &str) -> Result
     say(
         world,
         actor,
-        super::harvest_reply(node, &catalog, yielded, tool, bonus_hit, &pack, bonus),
+        harvest_reply(
+            node,
+            &catalog,
+            &pack,
+            HarvestReport {
+                yielded,
+                tool,
+                passive_tool: passive.then_some(foundry.passive_bonus_tool.as_str()),
+                bonus_hit,
+                bonus,
+            },
+        ),
     )
 }
 
@@ -148,16 +211,16 @@ fn require_tools(
     catalog: &crate::crafting::Catalog,
     pack: &[(Entity, StoredObject)],
     node: &Node,
-) -> Result<(), String> {
+) -> Result<Option<String>, String> {
     if node.required_tools.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
-    if node
+    if let Some(req) = node
         .required_tools
         .iter()
-        .any(|tool| has_tool(world, room, catalog, pack, tool))
+        .find(|req| has_tool(world, room, catalog, pack, req))
     {
-        return Ok(());
+        return Ok(Some(req.clone()));
     }
     let names = node
         .required_tools
